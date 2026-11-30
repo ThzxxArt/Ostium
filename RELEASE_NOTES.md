@@ -43,6 +43,17 @@ mkdocs --strict passed
 package verify passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.15, revision 32/32
+ostium doctor: UDP buffers / Hysteria2 / ALLOWED_HOSTS PASS
+pre-upgrade backup created automatically
+backup list, console download, verify, delete and restore --dry-run tested
+```
+
 ## Install
 
 ```bash

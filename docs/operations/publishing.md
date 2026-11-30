@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.15/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.15` / `:latest`
+- GHCR digest：`sha256:fcc4be495fe91c122efaf4a0a6c9444bf8af5f4fe2a0ca1f388868d0c6bcb876`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.15
 - tag：`v0.2.15`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，health/ready 200，doctor 通过，
+  `backup list`、下载、验证、`restore --dry-run` 和删除实测可用
 
 本版补齐备份与恢复闭环：控制台下载、验证、删除和备份状态卡，CLI
 `restore --dry-run`，正式恢复前自动创建 `pre-restore` 安全快照，以及完整的
