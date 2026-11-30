@@ -52,6 +52,76 @@
         </div>
     </div>
     <div class="grid grid--12 mt-6">
+        <section class="panel span-12" id="backup-status">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "database" %} 备份状态</div>
+                <span class="badge {% if backup_overview.enabled %}badge--success{% else %}badge--muted{% endif %}">
+                    {% if backup_overview.enabled %}自动备份已开启{% else %}自动备份已关闭{% endif %}
+                </span>
+            </div>
+            <div class="panel-body stack">
+                {% if backup_overview.enabled and not backup_overview.password_source %}
+                    <div class="alert-banner alert-banner--warning">
+                        {% icon "alert" %}
+                        <div>自动备份已开启，但还没有配置备份密码。worker 会记录 <code class="mono">backup.failed</code> 审计并触发告警；请到「设置 → 自动备份密码」配置。</div>
+                    </div>
+                {% endif %}
+                <div class="detail-list">
+                    <div class="detail-item">
+                        <div class="meta-label">最近自动备份</div>
+                        <div class="meta-value">
+                            {% if backup_overview.latest_auto %}
+                                {{ backup_overview.latest_auto.created_at|datetimefmt }}
+                                <small class="muted">（{{ backup_overview.latest_auto.created_at|ago }}）</small>
+                                <div class="cell-mono muted">{{ backup_overview.latest_auto.filename }}</div>
+                            {% else %}
+                                还没有自动备份
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">下一次预计</div>
+                        <div class="meta-value">
+                            {% if backup_overview.next_auto_at %}
+                                {{ backup_overview.next_auto_at|datetimefmt }}
+                                <small class="muted">（{{ backup_overview.next_auto_label }}；worker 每 5 分钟检查）</small>
+                            {% else %}
+                                自动备份已关闭
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">备份总量</div>
+                        <div class="meta-value">{{ backup_overview.total_count }} 份 · {{ backup_overview.total_size|bytes }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">备份盘空间</div>
+                        <div class="meta-value">
+                            {{ backup_overview.disk_free|bytes }} 可用 / {{ backup_overview.disk_total|bytes }} 总量
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">密码来源</div>
+                        <div class="meta-value">
+                            {% if backup_overview.password_source == "env" %}
+                                环境变量 OSTIUM_BACKUP_PASSWORD
+                            {% elif backup_overview.password_source == "file" %}
+                                页面密码文件
+                            {% else %}
+                                未设置
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">备份目录</div>
+                        <div class="meta-value cell-mono">{{ backup_overview.directory }}</div>
+                    </div>
+                </div>
+                <p class="helptext">
+                    同盘备份不等于灾备。建议定期把 <code class="mono">.ostb</code> 复制到另一台机器或对象存储；备份文件本身已加密。
+                </p>
+            </div>
+        </section>
         <section class="panel span-5">
             <div class="panel-head"><div class="panel-title">{% icon "gauge" %} 资源</div></div>
             <div class="panel-body stack">
@@ -156,14 +226,32 @@
                                 <th>文件</th>
                                 <th>大小</th>
                                 <th>创建</th>
+                                <th>操作</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for backup in backups %}
                                 <tr>
-                                    <td class="cell-mono">{{ backup.filename }}</td>
+                                    <td class="cell-mono">
+                                        <a class="table-link"
+                                           href="{% url 'console:backup_detail' backup.pk %}">{{ backup.filename }}</a>
+                                        {% if backup.note %}<div class="muted text-xs">{{ backup.note }}</div>{% endif %}
+                                    </td>
                                     <td class="mono">{{ backup.size|bytes }}</td>
                                     <td class="muted">{{ backup.created_at|ago }}</td>
+                                    <td class="cell-actions">
+                                        <div class="table-actions">
+                                            <a class="btn btn--sm btn--ghost"
+                                               href="{% url 'console:backup_download' backup.pk %}">{% icon "download" "w-3.5 h-3.5" %} 下载</a>
+                                            <form method="post"
+                                                  action="{% url 'console:backup_delete' backup.pk %}"
+                                                  data-confirm="确定删除备份 {{ backup.filename }}？磁盘文件也会一并删除，无法恢复。">
+                                                {% csrf_token %}
+                                                <button class="btn btn--sm btn--danger"
+                                                        type="submit">{% icon "trash" "w-3.5 h-3.5" %} 删除</button>
+                                            </form>
+                                        </div>
+                                    </td>
                                 </tr>
                             {% endfor %}
                         </tbody>

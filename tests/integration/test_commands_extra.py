@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TransactionTestCase
 
 from ostium.certificates.models import Certificate
-from ostium.operations.models import Backup
+from ostium.operations.models import AuditEvent, Backup
 from ostium.proxy.models import ProxyUser
 
 
@@ -58,6 +58,7 @@ def test_backup_commands(proxy_user):
     assert Backup.objects.count() == 1
     call_command("backup", "list", stdout=io.StringIO())
     assert Backup.objects.first() is not None
+    assert AuditEvent.objects.filter(action="backup.created").exists()
     from django.core.management.base import CommandError
 
     with pytest.raises(CommandError):
@@ -132,7 +133,7 @@ def test_restore_failure_restores_previous_database(settings, tmp_path):
     manifest = {
         "format": 1,
         "product": "ostium-server",
-        "version": "0.2.14",
+        "version": "0.2.15",
         "field_key": settings.OSTIUM_FIELD_KEY,
         "database_sha256": hashlib.sha256(database).hexdigest(),
     }

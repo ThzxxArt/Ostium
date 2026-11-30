@@ -1,0 +1,150 @@
+{% extends "console/base.html" %}
+{% load ostium_ui %}
+{% block title %}备份 · {{ backup.filename }}{% endblock %}
+{% block breadcrumb %}系统 / 备份 / 详情{% endblock %}
+{% block page_header %}
+    <div class="page-head">
+        <div>
+            <div class="page-eyebrow">{% icon "database" "w-3.5 h-3.5" %} Backup lifecycle</div>
+            <h1 class="page-title">备份详情与验证</h1>
+            <p class="page-desc">验证只会解密并检查归档结构，不会修改数据库、证书或运行配置。</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="{% url 'console:system' %}">{% icon "arrow-left" %} 返回系统</a>
+            <a class="btn btn--primary"
+               href="{% url 'console:backup_download' backup.pk %}">{% icon "download" %} 下载 .ostb</a>
+        </div>
+    </div>
+{% endblock %}
+{% block content %}
+    <div class="grid grid--12">
+        <section class="panel span-7">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "file" %} 文件信息</div>
+                {% if backup.note %}<span class="badge">{{ backup.note }}</span>{% endif %}
+            </div>
+            <div class="panel-body">
+                <div class="detail-list">
+                    <div class="detail-item">
+                        <div class="meta-label">文件名</div>
+                        <div class="meta-value cell-mono">{{ backup.filename }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">大小</div>
+                        <div class="meta-value">{{ backup.size|bytes }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">创建时间</div>
+                        <div class="meta-value">{{ backup.created_at|datetimefmt }}（{{ backup.created_at|ago }}）</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">创建者</div>
+                        <div class="meta-value">{{ backup.created_by|default:"自动任务" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">最近恢复</div>
+                        <div class="meta-value">{{ backup.restored_at|datetimefmt|default:"从未恢复" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">加密</div>
+                        <div class="meta-value">{% if backup.encrypted %}AES-256-GCM（OSTB1）{% else %}否{% endif %}</div>
+                    </div>
+                    <div class="detail-item" style="grid-column:1/-1">
+                        <div class="meta-label">文件 SHA256</div>
+                        <div class="meta-value cell-mono break-all">{{ backup.sha256|default:"—" }}</div>
+                    </div>
+                </div>
+                {% if backup.restored_at %}
+                    <p class="helptext mt-3">此备份已经执行过恢复。恢复前会自动创建 <code class="mono">pre-restore</code> 安全快照。</p>
+                {% endif %}
+            </div>
+        </section>
+        <section class="panel span-5">
+            <div class="panel-head"><div class="panel-title">{% icon "shield" %} 验证备份</div></div>
+            <form method="post" class="panel-body">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="verify">
+                {% if form.non_field_errors %}<div class="alert-banner alert-banner--danger">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="field">
+                    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+                    {{ form.password }}
+                    {{ form.password.errors }}
+                    <span class="helptext">{{ form.password.help_text }}</span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn--primary" type="submit">{% icon "check" %} 解密并校验</button>
+                </div>
+            </form>
+        </section>
+        {% if verify_error %}
+            <section class="panel span-12">
+                <div class="panel-body">
+                    <div class="alert-banner alert-banner--danger">
+                        {% icon "x" %}
+                        <div>
+                            <strong>验证失败。</strong>
+                            <div>{{ verify_error }}</div>
+                            <div class="helptext mt-2">审计已记录 <code class="mono">backup.verify_failed</code>，不会包含你输入的密码。</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+        {% if verification %}
+            <section class="panel span-12">
+                <div class="panel-head">
+                    <div class="panel-title">{% icon "check" %} 验证结果</div>
+                    <span class="badge badge--success">可以解密</span>
+                </div>
+                <div class="panel-body">
+                    <div class="alert-banner alert-banner--success">
+                        {% icon "check" %}
+                        <div>
+                            备份结构、manifest 和数据库 SHA256 均通过校验。本次验证没有写入数据库、证书或运行配置。
+                            审计已记录 <code class="mono">backup.verified</code>。
+                        </div>
+                    </div>
+                    <div class="detail-list mt-4">
+                        <div class="detail-item">
+                            <div class="meta-label">备份内版本</div>
+                            <div class="meta-value">v{{ verification.version|default:"—" }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">备份创建时间</div>
+                            <div class="meta-value">{{ verification.created_at|default:"—" }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">证书文件数</div>
+                            <div class="meta-value">{{ verification.certs }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">运行配置</div>
+                            <div class="meta-value">{% if verification.has_runtime_config %}包含 runtime/config.json{% else %}不包含{% endif %}</div>
+                        </div>
+                        <div class="detail-item" style="grid-column:1/-1">
+                            <div class="meta-label">数据库 SHA256</div>
+                            <div class="meta-value cell-mono break-all">{{ verification.database_sha256 }}</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+        <section class="panel span-12 danger-zone">
+            <div class="panel-head"><div class="panel-title">{% icon "trash" %} 删除备份</div></div>
+            <div class="panel-body">
+                <div class="row-split flex-wrap">
+                    <p class="text-sm muted" style="max-width:680px">
+                        删除会同时移除数据库记录和磁盘上的 <code class="mono">.ostb</code> 文件，无法撤销。
+                        自动备份仍受「自动备份保留份数」策略管理；建议先下载一份到异地。
+                    </p>
+                    <form method="post"
+                          action="{% url 'console:backup_delete' backup.pk %}"
+                          data-confirm="确定删除备份 {{ backup.filename }}？磁盘文件也会一并删除，无法恢复。">
+                        {% csrf_token %}
+                        <button class="btn btn--danger" type="submit">{% icon "trash" %} 删除这份备份</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

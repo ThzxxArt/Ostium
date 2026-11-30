@@ -14,7 +14,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.core.paginator import Paginator
 from django.db import connection
 from django.db.models import Q, Sum
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -31,17 +31,23 @@ from ostium.engine.runtime import read_usage, tail_file
 from ostium.engine.supervisor import binary_version, disk_free_bytes
 from ostium.formatting import format_bytes
 from ostium.operations.backup import (
+    BackupError,
+    backup_file_path,
+    backup_overview,
     backup_password_source,
     clear_backup_password,
     create_backup,
+    delete_backup,
     get_backup_password,
     save_backup_password,
+    verify_backup_file,
 )
 from ostium.operations.diagnostics import build_diagnostics
 from ostium.operations.doctor import doctor_summary, run_doctor
 from ostium.operations.forms import (
     BackupForm,
     BackupPasswordForm,
+    BackupVerifyForm,
     InboundForm,
     SettingsForm,
     UserEditForm,
@@ -714,6 +720,7 @@ def system(request):
             "state": state,
             "form": form,
             "backups": Backup.objects.all()[:10],
+            "backup_overview": backup_overview(),
             "memory": memory,
             "disk": disk,
             "cpu_percent": psutil.cpu_percent(interval=0.05),
@@ -725,6 +732,99 @@ def system(request):
             "build_date": BUILD_DATE,
         },
     )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET", "POST"])
+def backup_detail(request, backup_id):
+    backup = get_object_or_404(Backup, pk=backup_id)
+    form = BackupVerifyForm()
+    verification = None
+    verify_error = ""
+    if request.method == "POST":
+        if request.POST.get("action") != "verify":
+            return HttpResponseBadRequest("Unknown action.")
+        form = BackupVerifyForm(request.POST)
+        if form.is_valid():
+            password = (form.cleaned_data.get("password") or "").strip() or get_backup_password()
+            if not password:
+                form.add_error(None, "请输入备份密码，或先在「设置 → 自动备份密码」配置密码。")
+            else:
+                try:
+                    verification = verify_backup_file(backup_file_path(backup.filename), password=password)
+                except BackupError as exc:
+                    verify_error = str(exc)
+                    record_audit(
+                        action="backup.verify_failed",
+                        request=request,
+                        target=backup.filename,
+                        detail={"error": verify_error[:500]},
+                    )
+                except Exception:
+                    verify_error = "备份验证失败，请检查文件是否完整。"
+                    record_audit(
+                        action="backup.verify_failed",
+                        request=request,
+                        target=backup.filename,
+                        detail={"error": verify_error},
+                    )
+                else:
+                    record_audit(
+                        action="backup.verified",
+                        request=request,
+                        target=backup.filename,
+                        detail={
+                            "version": verification["version"],
+                            "created_at": verification["created_at"],
+                            "certs": verification["certs"],
+                            "has_runtime_config": verification["has_runtime_config"],
+                        },
+                    )
+                    messages.success(request, "备份验证通过：可以正常解密并读取数据库。")
+    return render(
+        request,
+        "console/backup_detail.html",
+        {
+            "active_nav": "system",
+            "backup": backup,
+            "form": form,
+            "verification": verification,
+            "verify_error": verify_error,
+        },
+    )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET"])
+def backup_download(request, backup_id):
+    backup = get_object_or_404(Backup, pk=backup_id)
+    try:
+        path = backup_file_path(backup.filename)
+    except BackupError as exc:
+        raise Http404("Backup file is missing.") from exc
+    if not path.is_file():
+        raise Http404("Backup file is missing.")
+    record_audit(action="backup.downloaded", request=request, target=backup.filename)
+    return FileResponse(
+        path.open("rb"),
+        as_attachment=True,
+        filename=backup.filename,
+        content_type="application/octet-stream",
+    )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["POST"])
+def backup_delete(request, backup_id):
+    backup = get_object_or_404(Backup, pk=backup_id)
+    filename = backup.filename
+    try:
+        delete_backup(backup, actor=request.user)
+    except (BackupError, OSError) as exc:
+        messages.error(request, f"备份文件删除失败：{exc}")
+    else:
+        messages.success(request, f"备份已删除：{filename}")
+    return redirect("console:system")
 
 
 @staff_member_required(login_url="accounts:login")

@@ -36,14 +36,24 @@ scrape_configs:
 
 ## 审计事件
 
-自动备份成功/失败会写入审计：
+备份生命周期会写入审计：
 
 ```text
-backup.created
-backup.failed
+backup.created          手动/自动/升级前/恢复前快照已创建
+backup.downloaded       管理员从控制台下载 .ostb
+backup.verified         备份解密与 SHA256 校验通过
+backup.verify_failed    密码错误、文件损坏或 manifest 校验失败
+backup.deleted          记录与磁盘文件已删除
+backup.restored         正式恢复完成
+backup.failed           自动备份或恢复前快照失败
 ```
 
-「审计」页可以按时间、目标查看，不再只依赖「系统 → 最近备份」。
+`backup.downloaded`、`backup.verified`、`backup.verify_failed` 由控制台/API
+在请求上下文中记录；自动备份由 worker 记录。审计 detail 不包含密码、token、
+UUID 或证书私钥。
+
+「审计」页可以按 action、actor、target 过滤，不再只依赖「系统 → 最近备份」。
+备份状态卡还会显示最近自动备份、下一次预计时间、总量、磁盘空间和密码来源。
 
 ## 告警码
 

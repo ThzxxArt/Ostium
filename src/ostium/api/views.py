@@ -345,10 +345,44 @@ class BackupViewSet(
         return Response(BackupSerializer(backup).data, status=status.HTTP_201_CREATED)
 
     def destroy(self, request, *args, **kwargs):
-        from ostium.operations.backup import delete_backup
+        from ostium.operations.backup import BackupError, delete_backup
 
-        delete_backup(self.get_object(), actor=_actor(request))
+        try:
+            delete_backup(self.get_object(), actor=_actor(request))
+        except BackupError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def verify(self, request, pk=None):
+        from ostium.operations.backup import backup_file_path, get_backup_password, verify_backup_file
+
+        backup = self.get_object()
+        password = request.data.get("password") or get_backup_password()
+        if not password:
+            return Response({"detail": "A backup password is required."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = verify_backup_file(backup_file_path(backup.filename), password=password)
+        except Exception as exc:
+            record_audit(
+                action="backup.verify_failed",
+                request=request,
+                target=backup.filename,
+                detail={"error": str(exc)[:500]},
+            )
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        record_audit(
+            action="backup.verified",
+            request=request,
+            target=backup.filename,
+            detail={
+                "version": result["version"],
+                "created_at": result["created_at"],
+                "certs": result["certs"],
+                "has_runtime_config": result["has_runtime_config"],
+            },
+        )
+        return Response(result)
 
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):
@@ -360,17 +394,15 @@ class BackupViewSet(
             return Response({"detail": "A backup password is required."}, status=status.HTTP_400_BAD_REQUEST)
         actor = _actor(request)
         try:
-            restore_backup(backup, password=password, actor=actor)
+            result = restore_backup(backup, password=password, actor=actor)
         except Exception as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        # The restored database may not contain the caller, so record the event
-        # without an actor FK and keep the username in the detail payload.
-        AuditEvent.objects.create(
-            action="backup.restored",
-            target=backup.filename[:200],
-            detail={"requested_by": actor.get_username() if actor is not None else ""},
+        return Response(
+            {
+                "detail": "Backup restored. Restart the worker to apply the restored database.",
+                "pre_restore": result["safety"],
+            }
         )
-        return Response({"detail": "Backup restored. Restart the worker to apply the restored database."})
 
 
 class AlertViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

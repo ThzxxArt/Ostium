@@ -3,6 +3,32 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.15 — 2026-11-30
+
+### Added
+
+- Console backup details with download, password-based verification, and delete
+  actions. Verification decrypts and checks the OSTB1 header, manifest,
+  database SHA256, certificate count and optional runtime config without
+  touching live state.
+- Backup status card on the system page: automatic backup state, latest run,
+  next expected run, total count/size, backup disk space, password source and
+  directory.
+- `ostium backup restore --dry-run` validates a backup without writing the
+  database, certificates or runtime configuration.
+- Real restores now create a `pre-restore` safety snapshot first; snapshot
+  failure aborts the restore.
+- API `POST /api/v1/backups/<id>/verify`.
+- Audit events `backup.downloaded`, `backup.verified`, `backup.verify_failed`,
+  `backup.deleted` and `backup.restored`.
+
+### Changed
+
+- Backup filenames are unique even when multiple backups are created in the
+  same second.
+- Backup path resolution rejects traversal and missing archive files return
+  404 instead of a server error.
+
 ## 0.2.14 — 2026-11-19
 
 ### Fixed

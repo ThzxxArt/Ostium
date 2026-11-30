@@ -251,6 +251,16 @@ class BackupForm(forms.Form):
     note = forms.CharField(label="备注", max_length=200, required=False)
 
 
+class BackupVerifyForm(forms.Form):
+    password = forms.CharField(
+        label="备份密码",
+        required=False,
+        max_length=256,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "placeholder": "留空使用自动备份密码"}),
+        help_text="只用于本次验证，不会写入数据库、审计或日志。",
+    )
+
+
 class BackupPasswordForm(forms.Form):
     password = forms.CharField(
         label="自动备份密码",

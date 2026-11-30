@@ -16,9 +16,10 @@ import io
 import json
 import logging
 import os
+import shutil
 import tarfile
 import tempfile
-from datetime import UTC
+from datetime import UTC, timedelta
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -146,6 +147,11 @@ def create_backup(*, password: str, note: str = "", actor=None) -> Backup:
     timestamp = now.astimezone(UTC).strftime("%Y%m%d-%H%M%S")
     filename = f"ostium-backup-{timestamp}.ostb"
     target = paths.backups_dir() / filename
+    counter = 1
+    while target.exists() or Backup.objects.filter(filename=filename).exists():
+        filename = f"ostium-backup-{timestamp}-{counter}.ostb"
+        target = paths.backups_dir() / filename
+        counter += 1
 
     with tempfile.TemporaryDirectory(prefix="ostium-backup-") as tempdir:
         temp = Path(tempdir)
@@ -201,20 +207,217 @@ def decrypt_archive(data: bytes, password: str) -> bytes:
         raise BackupError("Could not decrypt the backup. Check the password and file integrity.") from exc
 
 
+def backup_file_path(filename: str) -> Path:
+    """Resolve a backup filename without allowing path traversal."""
+
+    name = Path(filename).name
+    if not name or name != filename or name in {".", ".."}:
+        raise BackupError("Invalid backup filename.")
+    return paths.backups_dir() / name
+
+
+def verify_backup_file(source: Path, *, password: str) -> dict:
+    """Decrypt and validate a backup without touching live state.
+
+    The archive is extracted into a temporary directory only. No database,
+    certificate or runtime configuration is modified.
+    """
+
+    if not source.is_file():
+        raise BackupError("Backup file is missing.")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise BackupError(f"Backup password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    payload = decrypt_archive(source.read_bytes(), password)
+    with tempfile.TemporaryDirectory(prefix="ostium-verify-") as tempdir:
+        staging = Path(tempdir)
+        try:
+            with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as tar:
+                for member in tar.getmembers():
+                    member_path = Path(member.name)
+                    if member_path.is_absolute() or ".." in member_path.parts:
+                        raise BackupError("Backup contains an unsafe path.")
+                tar.extractall(staging, filter="data")  # nosec B202
+        except (tarfile.TarError, OSError) as exc:
+            raise BackupError("Backup archive is not readable.") from exc
+
+        manifest_path = staging / "manifest.json"
+        if not manifest_path.is_file():
+            raise BackupError("Backup manifest is missing.")
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise BackupError("Backup manifest is invalid.") from exc
+        if manifest.get("product") != "ostium-server" or manifest.get("format") != 1:
+            raise BackupError("Unsupported backup format.")
+
+        database_path = staging / "database.json"
+        if not database_path.is_file():
+            raise BackupError("Database dump is missing from the backup.")
+        digest = hashlib.sha256(database_path.read_bytes()).hexdigest()
+        if digest != manifest.get("database_sha256"):
+            raise BackupError("Database checksum does not match the manifest.")
+
+        certs = 0
+        cert_root = staging / "certs"
+        if cert_root.is_dir():
+            certs = sum(1 for item in cert_root.rglob("*") if item.is_file())
+        return {
+            "valid": True,
+            "version": manifest.get("version", ""),
+            "created_at": manifest.get("created_at", ""),
+            "database_sha256": digest,
+            "certs": certs,
+            "has_runtime_config": (staging / "runtime" / "config.json").is_file(),
+            "manifest": manifest,
+        }
+
+
+def create_pre_restore_backup(*, password: str, actor=None) -> Backup:
+    """Create a safety snapshot before a destructive restore."""
+
+    from .services import record_audit
+
+    try:
+        backup = create_backup(password=get_backup_password() or password, note="pre-restore", actor=actor)
+    except Exception as exc:
+        record_audit(
+            action="backup.failed",
+            actor=actor,
+            target="pre-restore",
+            detail={"note": "pre-restore", "error": str(exc)[:500]},
+        )
+        raise BackupError(f"Could not create the pre-restore safety backup: {exc}") from exc
+    record_audit(
+        action="backup.created",
+        actor=actor,
+        target=backup.filename,
+        detail={"note": "pre-restore", "size": backup.size},
+    )
+    return backup
+
+
 def delete_backup(backup: Backup, *, actor=None) -> None:
     """Delete a backup record and its archive file."""
 
     filename = backup.filename
-    (paths.backups_dir() / filename).unlink(missing_ok=True)
+    backup_file_path(filename).unlink(missing_ok=True)
     backup.delete()
     from .services import record_audit
 
     record_audit(action="backup.deleted", actor=actor, target=filename)
 
 
-def restore_backup(backup: Backup, *, password: str, actor=None) -> None:
-    source = paths.backups_dir() / backup.filename
-    restore_file(source, password=password, actor=actor)
+def _reregister_backup(backup: Backup) -> None:
+    """Keep the pre-restore snapshot visible after the database is replaced."""
+
+    Backup.objects.update_or_create(
+        filename=backup.filename,
+        defaults={
+            "size": backup.size,
+            "sha256": backup.sha256,
+            "encrypted": True,
+            "note": backup.note,
+            "created_at": backup.created_at,
+            # The restored database may not contain the administrator who
+            # triggered the restore, so avoid a dangling foreign key.
+            "created_by": None,
+        },
+    )
+
+
+def restore_from_file(source: Path, *, password: str, actor=None, dry_run: bool = False) -> dict:
+    """Validate and optionally restore a backup file.
+
+    A real restore first creates a ``pre-restore`` snapshot. If that snapshot
+    fails the restore is aborted, leaving the current instance untouched.
+    """
+
+    verification = verify_backup_file(source, password=password)
+    if dry_run:
+        return {"dry_run": True, "verification": verification, "safety": ""}
+
+    from .services import record_audit
+
+    safety = create_pre_restore_backup(password=password, actor=actor)
+    try:
+        restore_file(source, password=password, actor=actor)
+    except Exception as exc:
+        record_audit(
+            action="backup.failed",
+            target=source.name,
+            detail={"note": "restore", "error": str(exc)[:500]},
+        )
+        raise
+    _reregister_backup(safety)
+    # The restored database may predate the snapshot, so recreate its audit
+    # event as well as its row.
+    record_audit(
+        action="backup.created",
+        target=safety.filename,
+        detail={"note": "pre-restore", "size": safety.size},
+    )
+    record_audit(
+        action="backup.restored",
+        target=source.name,
+        detail={
+            "requested_by": getattr(actor, "get_username", lambda: "")(),
+            "pre_restore": safety.filename,
+        },
+    )
+    return {"dry_run": False, "verification": verification, "safety": safety.filename}
+
+
+def restore_backup(backup: Backup, *, password: str, actor=None) -> dict:
+    return restore_from_file(backup_file_path(backup.filename), password=password, actor=actor)
+
+
+def backup_overview() -> dict:
+    """Build the read-only backup status card without exposing secrets."""
+
+    from constance import config
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    enabled = bool(config.auto_backup_enabled)
+    latest_auto = Backup.objects.filter(note__startswith="auto:").order_by("-created_at", "-id").first()
+    now = timezone.now()
+    next_auto_at = None
+    if enabled:
+        if latest_auto and latest_auto.created_at + timedelta(hours=23) > now:
+            next_auto_at = latest_auto.created_at + timedelta(hours=23)
+        else:
+            # The worker checks every five minutes; the next check will create
+            # the overdue backup.
+            next_auto_at = now + timedelta(minutes=5)
+    next_auto_label = ""
+    if next_auto_at is not None:
+        seconds = max(0, int((next_auto_at - now).total_seconds()))
+        if seconds < 60:
+            next_auto_label = "即将检查"
+        elif seconds < 3600:
+            next_auto_label = f"{seconds // 60} 分钟后"
+        elif seconds < 86400:
+            next_auto_label = f"{seconds // 3600} 小时后"
+        else:
+            next_auto_label = f"{seconds // 86400} 天后"
+    total_size = Backup.objects.aggregate(total=Sum("size"))["total"] or 0
+    try:
+        disk = shutil.disk_usage(paths.backups_dir())
+    except OSError:
+        disk = shutil.disk_usage(paths.data_dir())
+    return {
+        "enabled": enabled,
+        "latest_auto": latest_auto,
+        "next_auto_at": next_auto_at,
+        "next_auto_label": next_auto_label,
+        "total_count": Backup.objects.count(),
+        "total_size": total_size,
+        "disk_free": disk.free,
+        "disk_total": disk.total,
+        "password_source": backup_password_source(),
+        "disk_usage": disk,
+        "directory": str(paths.backups_dir()),
+    }
 
 
 def _reencrypt_with_field_key(backup_key: str) -> bool:

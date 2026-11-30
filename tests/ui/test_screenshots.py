@@ -146,9 +146,11 @@ def test_screenshots_and_axe(page, live_server, browser_user):
 
 @pytest.mark.django_db(transaction=True)
 def test_all_console_pages_no_overflow_and_axe(page, live_server, browser_user):
+    from ostium.operations.models import Backup
     from ostium.proxy.models import ProxyUser
 
     alice = ProxyUser.objects.get(name="alice")
+    backup = Backup.objects.create(filename="ui-backup.ostb", size=1024, note="ui")
     routes = [
         ("dashboard", "/"),
         ("users", "/users/"),
@@ -164,6 +166,7 @@ def test_all_console_pages_no_overflow_and_axe(page, live_server, browser_user):
         ("jobs", "/jobs/"),
         ("settings", "/settings/"),
         ("audit", "/audit/"),
+        ("backup-detail", f"/system/backups/{backup.pk}/"),
     ]
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))

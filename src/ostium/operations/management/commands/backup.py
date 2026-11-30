@@ -6,7 +6,12 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
-from ostium.operations.backup import create_backup, get_backup_password, restore_file
+from ostium.operations.backup import (
+    create_backup,
+    get_backup_password,
+    restore_from_file,
+    verify_backup_file,
+)
 from ostium.operations.models import Backup
 
 
@@ -22,6 +27,7 @@ class Command(BaseCommand):
         restore = sub.add_parser("restore", help="Restore a backup file (offline recommended).")
         restore.add_argument("path")
         restore.add_argument("--password", default="")
+        restore.add_argument("--dry-run", action="store_true", help="Validate and inspect without changing state.")
 
     def handle(self, *args, **options):
         getattr(self, f"_{options['subcommand']}")(options)
@@ -36,6 +42,13 @@ class Command(BaseCommand):
             backup = create_backup(password=options["password"], note=options["note"])
         except Exception as exc:
             raise CommandError(str(exc)) from exc
+        from ostium.operations.services import record_audit
+
+        record_audit(
+            action="backup.created",
+            target=backup.filename,
+            detail={"note": options["note"], "size": backup.size},
+        )
         self.stdout.write(self.style.SUCCESS(f"Created {backup.filename} ({backup.size} bytes)."))
 
     def _list(self, options):
@@ -53,11 +66,29 @@ class Command(BaseCommand):
             raise CommandError(
                 "Provide --password, set OSTIUM_BACKUP_PASSWORD, or configure the backup password in Settings."
             )
+        if options["dry_run"]:
+            try:
+                verification = verify_backup_file(path, password=options["password"])
+            except Exception as exc:
+                raise CommandError(str(exc)) from exc
+            self.stdout.write(
+                self.style.SUCCESS(
+                    "Backup is valid: "
+                    f"version={verification['version']} created={verification['created_at']} "
+                    f"certs={verification['certs']} "
+                    f"runtime_config={'yes' if verification['has_runtime_config'] else 'no'} "
+                    f"database_sha256={verification['database_sha256']}"
+                )
+            )
+            self.stdout.write("Dry run complete; no database, certificate or runtime files were changed.")
+            return
+
         self.stdout.write(self.style.WARNING("Restoring replaces the current database and certificate files."))
         try:
-            restore_file(path, password=options["password"])
+            result = restore_from_file(path, password=options["password"])
         except Exception as exc:
             raise CommandError(str(exc)) from exc
+        self.stdout.write(f"Created pre-restore safety backup: {result['safety']}")
         self.stdout.write(
             self.style.SUCCESS("Restore complete. Restart ostium-worker to apply the restored configuration.")
         )

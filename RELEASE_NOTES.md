@@ -1,23 +1,46 @@
-# Ostium Server 0.2.14 — Release Notes
+# Ostium Server 0.2.15 — Release Notes
 
-Ostium 0.2.14 fixes the upgrade pre-flight backup for installations that set
-the automatic backup password from the Settings page.
+Ostium 0.2.15 completes the encrypted backup lifecycle: download, verify, delete,
+status overview, restore dry-run and a pre-restore safety snapshot.
 
-## Fixed
+## Added
 
-- The installer/upgrade now checks both:
-  - `OSTIUM_BACKUP_PASSWORD` in `/etc/ostium/ostium.env`;
-  - `/var/lib/ostium/secrets/backup-password` written by Settings.
-- A page-managed backup password now triggers the pre-upgrade backup instead
-  of only warning and continuing.
+- **Console backup lifecycle**
+  - Download the encrypted `.ostb` without entering a password.
+  - Verify a backup with its password, or the configured automatic-backup
+    password. Verification checks the OSTB1 header, manifest, database SHA256,
+    certificate count and optional runtime config.
+  - Delete a backup record and its archive together.
+  - New backup detail page and backup status card.
+- **Status card**: automatic backup state, latest automatic backup, next expected
+  run, total count/size, backup disk space, password source and directory.
+- **`ostium backup restore --dry-run`**: decrypt and validate without writing the
+  database, certificates or runtime configuration.
+- **Pre-restore snapshot**: real restores create a `pre-restore` backup first;
+  failure aborts before the live database is touched.
+- **API**: `POST /api/v1/backups/<id>/verify`.
+- **Audit**: `backup.downloaded`, `backup.verified`, `backup.verify_failed`,
+  `backup.deleted`, `backup.restored` in addition to existing events.
+
+## Safety
+
+- Backup passwords never enter the database, backup archives, audit details or
+  logs.
+- The `OSTB1` archive format is unchanged.
+- Backup filenames are unique even when multiple backups are created in the same
+  second.
+- Missing archive files return 404 on download and do not break deletion.
+- Path traversal in archive members and backup filenames is rejected.
 
 ## Verification
 
 ```text
-424 passed, 3 skipped
-coverage 90.04%
+454 passed, 3 skipped
+coverage 90.02%
 UI 8 passed
-real-client E2E passed
+ruff / format / mypy / djlint / shellcheck passed
+mkdocs --strict passed
+package verify passed
 ```
 
 ## Install
@@ -28,21 +51,21 @@ curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
 ```
 
 ```bash
-pip install ostium-ctl==0.2.14
-docker pull ghcr.io/thzxxart/ostium-server:0.2.14
+pip install ostium-ctl==0.2.15
+docker pull ghcr.io/thzxxart/ostium-server:0.2.15
 ```
 
 ## Upgrade
 
-0.2.0–0.2.13 can upgrade in place:
+0.2.0–0.2.14 can upgrade in place:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
-  | sudo bash -s -- upgrade --version 0.2.14
+  | sudo bash -s -- upgrade --version 0.2.15
 ```
 
 ## Published channels
 
-- PyPI: https://pypi.org/project/ostium-ctl/0.2.14/
-- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.14` and `:latest`
-- GitHub Release: `v0.2.14`
+- PyPI: https://pypi.org/project/ostium-ctl/0.2.15/
+- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.15` and `:latest`
+- GitHub Release: `v0.2.15`
