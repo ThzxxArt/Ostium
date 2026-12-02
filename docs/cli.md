@@ -30,6 +30,7 @@ ostium user delete alice
 ostium user export --format csv --output /tmp/users.csv
 ostium user import /tmp/users.csv --dry-run
 ostium user import /tmp/users.csv
+ostium user import /tmp/users.csv --update   # 更新已有用户，不轮换凭据
 ostium user bulk --status expired --disable --dry-run
 ostium user bulk --status expired --delete --yes
 ostium user traffic alice --days 30 --format csv --output /tmp/alice.csv

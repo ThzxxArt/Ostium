@@ -3,6 +3,23 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.26 — 2026-12-02
+
+### Added
+
+- User import update mode (`--update` / console checkbox / API `update`) that
+  updates quota, cycle, expiry, note and enabled state without rotating
+  credentials.
+- `POST /api/v1/users/import` with dry-run and update support.
+- Optional `subscription_cache_mode=revalidate`: private client caching with
+  ETag and `If-None-Match` 304 responses. Default remains strict `no_store`.
+- Subscription cache-mode setting in the console.
+
+### Fixed
+
+- User import only updates fields present in the input, so partial CSV/JSON
+  files do not silently reset other attributes.
+
 ## 0.2.25 — 2026-12-02
 
 ### Added

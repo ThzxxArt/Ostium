@@ -68,6 +68,27 @@ def test_profiles_do_not_override_client_dns(client, proxy_user, vless_inbound):
 
 
 @pytest.mark.django_db
+def test_revalidate_mode_supports_etag_304(client, proxy_user, vless_inbound):
+    from constance import config
+
+    config.subscription_cache_mode = "revalidate"
+    response = client.get(url(proxy_user))
+    assert response["Cache-Control"] == "private, no-cache"
+    etag = response["ETag"]
+    assert etag.startswith('"') and etag.endswith('"')
+
+    response = client.get(url(proxy_user), HTTP_IF_NONE_MATCH=etag)
+    assert response.status_code == 304
+    assert response.content == b""
+    assert response["ETag"] == etag
+
+
+@pytest.mark.django_db
+def test_default_cache_mode_has_no_etag(client, proxy_user, vless_inbound):
+    assert "ETag" not in client.get(url(proxy_user))
+
+
+@pytest.mark.django_db
 def test_unknown_target(client, proxy_user, vless_inbound):
     assert client.get(url(proxy_user, "?target=nope")).status_code == 400
 

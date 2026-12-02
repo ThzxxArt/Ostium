@@ -17,6 +17,7 @@
 | `public_host` | str | 空 | 订阅节点域名 |
 | `public_base_url` | str | 空 | 订阅 URL |
 | `subscription_update_interval` | int | 24 | 小时 |
+| `subscription_cache_mode` | str | no_store | no_store / revalidate |
 | `server_dns_mode` | str | auto | auto/doh/udp |
 | `server_dns_doh_url` | str | 1.1.1.1 | DoH |
 | `block_private_egress` | bool | true | 私网 ACL |

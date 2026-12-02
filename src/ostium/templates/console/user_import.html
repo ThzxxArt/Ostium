@@ -34,6 +34,13 @@
                     {{ form.dry_run.errors }}
                     <span class="helptext">{{ form.dry_run.help_text }}</span>
                 </div>
+                <div class="field">
+                    <label class="checkbox-row" for="{{ form.update_existing.id_for_label }}">
+                        {{ form.update_existing }} <span>{{ form.update_existing.label }}</span>
+                    </label>
+                    {{ form.update_existing.errors }}
+                    <span class="helptext">{{ form.update_existing.help_text }}</span>
+                </div>
                 <div class="form-actions">
                     <button class="btn btn--primary" type="submit">{% icon "upload" %} 读取并预览</button>
                 </div>
@@ -54,6 +61,10 @@
                         <div class="detail-item">
                             <div class="meta-label">将创建 / 已创建</div>
                             <div class="meta-value">{{ outcome.created }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">更新已有</div>
+                            <div class="meta-value">{{ outcome.updated }}</div>
                         </div>
                         <div class="detail-item">
                             <div class="meta-label">跳过已有</div>

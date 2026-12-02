@@ -247,8 +247,8 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Ostium Server API",
-    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.25.",
-    "VERSION": "0.2.25",
+    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.26.",
+    "VERSION": "0.2.26",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
@@ -292,6 +292,11 @@ CONSTANCE_CONFIG = {
         str,
     ),
     "subscription_update_interval": (24, "Hours clients should wait between subscription updates.", int),
+    "subscription_cache_mode": (
+        "no_store",
+        "Subscription Cache-Control: no_store (strict) or revalidate (private, no-cache + ETag).",
+        str,
+    ),
     "server_dns_mode": (
         "auto",
         "Server DNS mode: auto probes DoH and falls back to UDP; doh fails closed; udp never probes.",
@@ -317,7 +322,13 @@ CONSTANCE_CONFIG = {
     "maintenance_mode": (False, "Pause configuration application and show a maintenance banner.", bool),
 }
 CONSTANCE_CONFIG_FIELDSETS = {
-    "General": ("server_name", "public_host", "public_base_url", "subscription_update_interval"),
+    "General": (
+        "server_name",
+        "public_host",
+        "public_base_url",
+        "subscription_update_interval",
+        "subscription_cache_mode",
+    ),
     "Network": ("server_dns_mode", "server_dns_doh_url", "block_private_egress", "log_level"),
     "Security": ("maintenance_mode",),
     "Notifications": ("webhook_url", "webhook_secret"),

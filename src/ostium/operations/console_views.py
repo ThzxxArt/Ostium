@@ -375,7 +375,11 @@ def user_import(request):
         if form.is_valid():
             try:
                 rows = read_user_upload(form.cleaned_data["file"])
-                outcome = import_user_rows(rows, dry_run=bool(form.cleaned_data["dry_run"]))
+                outcome = import_user_rows(
+                    rows,
+                    dry_run=bool(form.cleaned_data["dry_run"]),
+                    update=bool(form.cleaned_data["update_existing"]),
+                )
             except (OSError, ValueError, UnicodeDecodeError) as exc:
                 form.add_error("file", f"无法读取导入文件：{exc}")
             else:
@@ -385,6 +389,7 @@ def user_import(request):
                         request=request,
                         detail={
                             "created": outcome.created,
+                            "updated": outcome.updated,
                             "skipped": outcome.skipped,
                             "errors": len(outcome.errors),
                             "source": "console",
@@ -392,7 +397,8 @@ def user_import(request):
                     )
                     messages.success(
                         request,
-                        f"导入完成：创建 {outcome.created}，跳过 {outcome.skipped}，错误 {len(outcome.errors)}。",
+                        f"导入完成：创建 {outcome.created}，更新 {outcome.updated}，"
+                        f"跳过 {outcome.skipped}，错误 {len(outcome.errors)}。",
                     )
     return render(
         request,

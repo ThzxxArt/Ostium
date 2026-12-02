@@ -102,9 +102,10 @@ class Command(BaseCommand):
         )
         export.add_argument("--query", default="")
 
-        imp = sub.add_parser("import", help="Create users from a CSV or JSON export.")
+        imp = sub.add_parser("import", help="Create or update users from a CSV or JSON export.")
         imp.add_argument("path")
         imp.add_argument("--dry-run", action="store_true")
+        imp.add_argument("--update", action="store_true", help="Update existing users without rotating credentials.")
 
         bulk = sub.add_parser("bulk", help="Apply an action to users matched by status.")
         bulk.add_argument(
@@ -315,8 +316,11 @@ class Command(BaseCommand):
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             raise CommandError(f"Could not read import file: {exc}") from exc
 
-        outcome = import_user_rows(rows, dry_run=options["dry_run"])
-        summary = f"Created {outcome.created}, skipped existing {outcome.skipped}, errors {len(outcome.errors)}."
+        outcome = import_user_rows(rows, dry_run=options["dry_run"], update=options["update"])
+        summary = (
+            f"Created {outcome.created}, updated {outcome.updated}, "
+            f"skipped existing {outcome.skipped}, errors {len(outcome.errors)}."
+        )
         self.stdout.write(self.style.SUCCESS(summary) if not outcome.errors else summary)
         for error in outcome.errors[:20]:
             self.stdout.write(f"  error: {error}")
@@ -325,6 +329,7 @@ class Command(BaseCommand):
                 action="user.imported",
                 detail={
                     "created": outcome.created,
+                    "updated": outcome.updated,
                     "skipped": outcome.skipped,
                     "errors": len(outcome.errors),
                     "source": "cli",

@@ -38,6 +38,12 @@ Referrer-Policy: no-referrer
 X-Robots-Tag: noindex, nofollow
 ```
 
+缓存策略可在「设置 → 订阅缓存策略」切换：
+
+- `no_store`（默认）：`Cache-Control: private, no-store`，不返回 ETag；
+- `revalidate`：`Cache-Control: private, no-cache`，返回 `ETag`，支持
+  `If-None-Match` 304。客户端可私有缓存，但每次必须重新验证。
+
 `total=0` 表示不限；`expire=0` 表示不过期。非 ASCII 的
 `Profile-Title` 使用客户端约定的 `base64:` 前缀，而不是百分号编码。
 `upload`/`download` 来自持久化的方向计数，月度重置与手动重置会归零。

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from urllib.parse import quote
 
@@ -90,7 +91,13 @@ def subscription(request: HttpRequest, token: str, path_target: str | None = Non
         interval = 24
     response["Profile-Update-Interval"] = str(min(720, max(1, interval)))
     response["Profile-Title"] = profile_title_header(user)
-    response["Cache-Control"] = "private, no-store"
+    cache_mode = getattr(runtime_config, "subscription_cache_mode", "no_store")
+    response["Cache-Control"] = "private, no-cache" if cache_mode == "revalidate" else "private, no-store"
+    if cache_mode == "revalidate":
+        response["ETag"] = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest() + '"'
+        if request.headers.get("If-None-Match", "").strip() == response["ETag"]:
+            response.status_code = 304
+            response.content = b""
     response["Pragma"] = "no-cache"
     response["Referrer-Policy"] = "no-referrer"
     response["X-Content-Type-Options"] = "nosniff"

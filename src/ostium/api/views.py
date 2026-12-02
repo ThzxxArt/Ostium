@@ -23,6 +23,7 @@ from ostium.engine.runtime import read_usage
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import acknowledge_alert, record_audit
 from ostium.operations.user_data import render_user_export, traffic_rows
+from ostium.operations.user_import import import_user_rows
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
 from ostium.proxy.services import filter_users, mark_dirty
 
@@ -144,6 +145,44 @@ class UserViewSet(viewsets.ModelViewSet):
         response = HttpResponse(body, content_type=content_type)
         response["Content-Disposition"] = f'attachment; filename="ostium-users.{fmt}"'
         return response
+
+    @action(detail=False, methods=["post"], url_path="import")
+    def import_users(self, request):
+        payload = request.data
+        if isinstance(payload, list):
+            rows = payload
+            dry_run = False
+            update = False
+        elif isinstance(payload, dict):
+            rows = payload.get("users", [])
+            dry_run = bool(payload.get("dry_run", False))
+            update = bool(payload.get("update", False))
+        else:
+            return Response({"detail": "Expected a list or an object with users."}, status=400)
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            return Response({"detail": "users must be a list of objects."}, status=400)
+        outcome = import_user_rows(rows, dry_run=dry_run, update=update)
+        if not dry_run:
+            record_audit(
+                action="user.imported",
+                request=request,
+                detail={
+                    "created": outcome.created,
+                    "updated": outcome.updated,
+                    "skipped": outcome.skipped,
+                    "errors": len(outcome.errors),
+                    "source": "api",
+                },
+            )
+        return Response(
+            {
+                "created": outcome.created,
+                "updated": outcome.updated,
+                "skipped": outcome.skipped,
+                "errors": outcome.errors,
+                "dry_run": outcome.dry_run,
+            }
+        )
 
     @action(detail=True, methods=["get"])
     def traffic(self, request, id=None):

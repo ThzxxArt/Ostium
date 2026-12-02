@@ -97,6 +97,9 @@ def coerce_setting(key: str, value):
     elif key == "server_dns_mode":
         if text not in {"auto", "doh", "udp"}:
             raise SettingValidationError("server_dns_mode must be auto, doh or udp.")
+    elif key == "subscription_cache_mode":
+        if text not in {"no_store", "revalidate"}:
+            raise SettingValidationError("subscription_cache_mode must be no_store or revalidate.")
     elif key == "log_level":
         if text not in {"trace", "debug", "info", "warn", "error"}:
             raise SettingValidationError("log_level must be trace, debug, info, warn or error.")

@@ -95,6 +95,19 @@ def test_user_import_console_preview_and_execute(admin_client):
 
 
 @pytest.mark.django_db
+def test_user_import_console_updates_without_rotating(admin_client):
+    user, token = create_proxy_user("alice", quota_bytes=1024)
+    content = b"name,enabled,quota,note\nalice,true,3G,console update\n"
+    upload = SimpleUploadedFile("users.csv", content, content_type="text/csv")
+    response = admin_client.post("/users/import/", {"file": upload, "update_existing": "on"})
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.quota_bytes == 3 * 1024**3
+    assert user.note == "console update"
+    assert user.reveal_subscription_token() == token
+
+
+@pytest.mark.django_db
 def test_user_import_console_rejects_bad_file(admin_client):
     upload = SimpleUploadedFile("users.txt", b"name\nx\n", content_type="text/plain")
     response = admin_client.post("/users/import/", {"file": upload})
@@ -121,6 +134,22 @@ def test_user_import_dry_run_and_create(tmp_path):
     carol = ProxyUser.objects.get(name="carol")
     assert carol.enabled is False
     assert AuditEvent.objects.filter(action="user.imported").exists()
+
+
+@pytest.mark.django_db
+def test_user_import_update_existing(tmp_path):
+    user, _ = create_proxy_user("alice", quota_bytes=1024)
+    source = tmp_path / "users.csv"
+    source.write_text(
+        "name,enabled,quota,quota_cycle,expires_at,note\nalice,true,2G,monthly,,updated\n", encoding="utf-8"
+    )
+    out = io.StringIO()
+    call_command("user", "import", str(source), "--update", stdout=out)
+    assert "updated 1" in out.getvalue()
+    user.refresh_from_db()
+    assert user.quota_bytes == 2 * 1024**3
+    assert user.quota_cycle == "monthly"
+    assert user.note == "updated"
 
 
 @pytest.mark.django_db
@@ -200,7 +229,7 @@ def test_user_import_json_skips_existing(tmp_path):
     )
     out = io.StringIO()
     call_command("user", "import", str(source), stdout=out)
-    assert "Created 1, skipped existing 1" in out.getvalue()
+    assert "Created 1, updated 0, skipped existing 1" in out.getvalue()
     assert ProxyUser.objects.filter(name="dave", quota_bytes=2 * 1024**3).exists()
 
 

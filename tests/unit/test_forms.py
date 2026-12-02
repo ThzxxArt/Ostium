@@ -66,6 +66,14 @@ def test_inbound_form_rejects_bad_port(inbounds):
     assert form.is_valid() is False
 
 
+def test_subscription_cache_mode_validation():
+    from ostium.operations.runtime_settings import SettingValidationError, coerce_setting
+
+    assert coerce_setting("subscription_cache_mode", "revalidate") == "revalidate"
+    with pytest.raises(SettingValidationError):
+        coerce_setting("subscription_cache_mode", "public")
+
+
 @pytest.mark.django_db
 def test_settings_form_validation(settings):
     form = SettingsForm(
@@ -76,6 +84,7 @@ def test_settings_form_validation(settings):
             "webhook_url": "http://insecure",
             "log_level": "info",
             "subscription_update_interval": "24",
+            "subscription_cache_mode": "no_store",
             "traffic_retention_days": "90",
             "audit_retention_days": "365",
             "auto_backup_keep": "7",
@@ -97,6 +106,7 @@ def test_settings_form_saves(settings):
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
             "log_level": "debug",
             "subscription_update_interval": "12",
+            "subscription_cache_mode": "revalidate",
             "traffic_retention_days": "30",
             "audit_retention_days": "90",
             "auto_backup_keep": "3",

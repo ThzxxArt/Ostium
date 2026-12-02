@@ -125,6 +125,7 @@ class SettingsForm(forms.Form):
         "public_host",
         "public_base_url",
         "subscription_update_interval",
+        "subscription_cache_mode",
         "server_dns_mode",
         "server_dns_doh_url",
         "block_private_egress",
@@ -142,6 +143,7 @@ class SettingsForm(forms.Form):
         "public_host": "公开主机名",
         "public_base_url": "公开访问地址",
         "subscription_update_interval": "订阅更新间隔（小时）",
+        "subscription_cache_mode": "订阅缓存策略",
         "server_dns_mode": "服务器 DNS 模式",
         "server_dns_doh_url": "DoH 地址",
         "block_private_egress": "阻止私网出口",
@@ -159,6 +161,7 @@ class SettingsForm(forms.Form):
         "public_host": "订阅中点显示的公开域名或 IP，不含端口。",
         "public_base_url": "控制台公开 HTTPS 地址；使用 SSH 隧道时留空。",
         "subscription_update_interval": "客户端两次拉取订阅之间的间隔，1–720 小时。",
+        "subscription_cache_mode": "no_store 最严格；revalidate 允许客户端私有缓存并用 ETag 重新验证。",
         "server_dns_mode": "auto 探测 DoH 失败时回退 UDP；doh 失败拒绝应用；udp 不探测。",
         "server_dns_doh_url": "数据面使用的 DNS-over-HTTPS 地址，必须是 HTTPS。",
         "block_private_egress": "阻止 RFC1918、CGNAT、回环、链路本地和云 metadata 目标。",
@@ -193,6 +196,13 @@ class SettingsForm(forms.Form):
                     label=label,
                     initial=initial,
                     choices=[("auto", "自动（探测 DoH）"), ("doh", "仅 DoH"), ("udp", "仅 UDP")],
+                    help_text=help_text,
+                )
+            elif key == "subscription_cache_mode":
+                field = forms.ChoiceField(
+                    label=label,
+                    initial=initial,
+                    choices=[("no_store", "严格 no-store"), ("revalidate", "私有缓存 + ETag")],
                     help_text=help_text,
                 )
             elif key in {"webhook_secret"}:
@@ -247,6 +257,12 @@ class UserImportForm(forms.Form):
         required=False,
         initial=True,
         help_text="先预览将创建、跳过和错误的行；确认后再取消勾选并重新提交。",
+    )
+    update_existing = forms.BooleanField(
+        label="更新已存在用户",
+        required=False,
+        initial=False,
+        help_text="开启后会更新配额、周期、到期、备注和启用状态；不会轮换凭据或 token。",
     )
 
     def clean_file(self):

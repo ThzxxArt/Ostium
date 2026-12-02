@@ -144,6 +144,7 @@ def test_settings_save(admin_client):
             "public_host": "vpn.example.com",
             "public_base_url": "https://vpn.example.com",
             "subscription_update_interval": "12",
+            "subscription_cache_mode": "no_store",
             "server_dns_mode": "auto",
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
             "block_private_egress": "on",
