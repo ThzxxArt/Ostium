@@ -135,6 +135,27 @@
                         <div>自动备份已开启，但还没有配置备份密码。worker 会记录 <code class="mono">backup.failed</code> 审计并触发告警；请到「设置 → 自动备份密码」配置。</div>
                     </div>
                 {% endif %}
+                {% if backup_overview.enabled and backup_overview.latest_auto_missing %}
+                    <div class="alert-banner alert-banner--danger">
+                        {% icon "x" %}
+                        <div>最新自动备份的记录存在，但磁盘文件已丢失。请检查备份盘挂载，并创建新的备份。</div>
+                    </div>
+                {% elif backup_overview.enabled and backup_overview.latest_auto_verify_failed_at %}
+                    <div class="alert-banner alert-banner--danger">
+                        {% icon "x" %}
+                        <div>最新自动备份验证失败。该文件不能安全用于恢复；请检查备份盘，并创建新的备份。</div>
+                    </div>
+                {% elif backup_overview.enabled and backup_overview.latest_auto_stale %}
+                    <div class="alert-banner alert-banner--warning">
+                        {% icon "alert" %}
+                        <div>最新自动备份已超过 30 小时。请检查 worker 心跳、备份密码和备份盘空间。</div>
+                    </div>
+                {% elif backup_overview.enabled and backup_overview.latest_auto and not backup_overview.latest_auto_verified_at %}
+                    <div class="alert-banner alert-banner--info">
+                        {% icon "info" %}
+                        <div>最新自动备份还没有验证记录；worker 会在下一次维护时自动解密校验。</div>
+                    </div>
+                {% endif %}
                 <div class="detail-list">
                     <div class="detail-item">
                         <div class="meta-label">最近自动备份</div>
@@ -178,6 +199,20 @@
                                 页面密码文件
                             {% else %}
                                 未设置
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">最近自动验证</div>
+                        <div class="meta-value">
+                            {% if backup_overview.latest_auto_verified_at %}
+                                {{ backup_overview.latest_auto_verified_at|datetimefmt }}
+                                <span class="badge badge--success">通过</span>
+                            {% elif backup_overview.latest_auto_verify_failed_at %}
+                                {{ backup_overview.latest_auto_verify_failed_at|datetimefmt }}
+                                <span class="badge badge--danger">失败</span>
+                            {% else %}
+                                尚未验证
                             {% endif %}
                         </div>
                     </div>

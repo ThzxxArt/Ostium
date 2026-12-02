@@ -53,13 +53,13 @@ def _fake_local_tls(monkeypatch, response: bytes, cert: dict | None = None):
 def test_probe_local_tls_success(monkeypatch):
     _fake_local_tls(
         monkeypatch,
-        b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"status":"ok","version":"0.2.16"}',
+        b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"status":"ok","version":"0.2.17"}',
         cert={"notAfter": "Feb 16 14:15:41 2027 GMT"},
     )
     result = entrypoint.probe_local_tls("https://vpn.example.com:8443")
     assert result.ok is True
     assert result.status_code == 200
-    assert result.version == "0.2.16"
+    assert result.version == "0.2.17"
     assert result.cert_days is not None
 
 
@@ -103,7 +103,7 @@ def test_probe_public_health_success(monkeypatch):
         status_code = 200
 
         def json(self):
-            return {"status": "ok", "version": "0.2.16"}
+            return {"status": "ok", "version": "0.2.17"}
 
     class FakeClient:
         def __init__(self, *args, **kwargs):
@@ -122,7 +122,7 @@ def test_probe_public_health_success(monkeypatch):
     monkeypatch.setattr(entrypoint.httpx, "Client", FakeClient)
     result = entrypoint.probe_public_health("https://vpn.example.com:8443")
     assert result.ok is True
-    assert result.version == "0.2.16"
+    assert result.version == "0.2.17"
 
 
 def test_probe_public_health_http_error(monkeypatch):
@@ -199,12 +199,12 @@ def test_entrypoint_status_configured(monkeypatch):
     monkeypatch.setattr(
         entrypoint,
         "probe_local_tls",
-        lambda base_url, **kwargs: ProbeResult(True, "local ok", 200, 5, "0.2.16", 90),
+        lambda base_url, **kwargs: ProbeResult(True, "local ok", 200, 5, "0.2.17", 90),
     )
     monkeypatch.setattr(
         entrypoint,
         "probe_public_health",
-        lambda base_url, **kwargs: ProbeResult(True, "public ok", 200, 8, "0.2.16"),
+        lambda base_url, **kwargs: ProbeResult(True, "public ok", 200, 8, "0.2.17"),
     )
     status = entrypoint.entrypoint_status()
     assert status["configured"] is True

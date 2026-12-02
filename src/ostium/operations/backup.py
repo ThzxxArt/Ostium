@@ -44,6 +44,8 @@ class BackupError(RuntimeError):
 
 
 MIN_PASSWORD_LENGTH = 12
+BACKUP_STALE_HOURS = 30
+BACKUP_VERIFY_HOURS = 24
 
 
 def backup_password_path() -> Path:
@@ -371,15 +373,74 @@ def restore_backup(backup: Backup, *, password: str, actor=None) -> dict:
     return restore_from_file(backup_file_path(backup.filename), password=password, actor=actor)
 
 
+def backup_health() -> dict:
+    """Return the automatic-backup health state shared by UI, doctor and worker."""
+
+    from constance import config
+    from django.utils import timezone
+
+    from .models import AuditEvent
+
+    enabled = bool(config.auto_backup_enabled)
+    password_configured = bool(get_backup_password())
+    latest = Backup.objects.filter(note__startswith="auto:").order_by("-created_at", "-id").first()
+    now = timezone.now()
+    age_hours = None
+    path_exists = False
+    last_event = None
+    verified_at = None
+    failed_at = None
+    if latest is not None:
+        age_hours = (now - latest.created_at).total_seconds() / 3600
+        path_exists = backup_file_path(latest.filename).is_file()
+        last_event = (
+            AuditEvent.objects.filter(
+                target=latest.filename,
+                action__in=("backup.verified", "backup.verify_failed"),
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if last_event is not None:
+            if last_event.action == "backup.verified":
+                verified_at = last_event.created_at
+            else:
+                failed_at = last_event.created_at
+    last_attempt_at = last_event.created_at if last_event is not None else None
+    verified_recent = bool(verified_at and (now - verified_at).total_seconds() < BACKUP_VERIFY_HOURS * 3600)
+    needs_verify = bool(
+        enabled
+        and latest
+        and path_exists
+        and not verified_recent
+        and not (last_attempt_at and (now - last_attempt_at).total_seconds() < BACKUP_VERIFY_HOURS * 3600)
+    )
+    return {
+        "enabled": enabled,
+        "password_configured": password_configured,
+        "latest": latest,
+        "path_exists": path_exists,
+        "age_hours": age_hours,
+        "stale": bool(enabled and latest and age_hours is not None and age_hours > BACKUP_STALE_HOURS),
+        "missing": bool(latest and not path_exists),
+        "verified_at": verified_at,
+        "failed_at": failed_at,
+        "last_attempt_at": last_attempt_at,
+        "verified_recent": verified_recent,
+        "needs_verify": needs_verify,
+        "verify_ok": verified_at is not None and (failed_at is None or verified_at > failed_at),
+    }
+
+
 def backup_overview() -> dict:
     """Build the read-only backup status card without exposing secrets."""
 
-    from constance import config
     from django.db.models import Sum
     from django.utils import timezone
 
-    enabled = bool(config.auto_backup_enabled)
-    latest_auto = Backup.objects.filter(note__startswith="auto:").order_by("-created_at", "-id").first()
+    health = backup_health()
+    enabled = health["enabled"]
+    latest_auto = health["latest"]
     now = timezone.now()
     next_auto_at = None
     if enabled:
@@ -408,6 +469,13 @@ def backup_overview() -> dict:
     return {
         "enabled": enabled,
         "latest_auto": latest_auto,
+        "latest_auto_verified_at": health["verified_at"],
+        "latest_auto_verify_failed_at": health["failed_at"],
+        "latest_auto_verify_ok": health["verify_ok"],
+        "latest_auto_missing": health["missing"],
+        "latest_auto_stale": health["stale"],
+        "latest_auto_age_hours": health["age_hours"],
+        "password_configured": health["password_configured"],
         "next_auto_at": next_auto_at,
         "next_auto_label": next_auto_label,
         "total_count": Backup.objects.count(),

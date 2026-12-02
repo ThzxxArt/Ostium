@@ -93,6 +93,78 @@ def _entrypoint_checks(entrypoint: dict) -> list[Check]:
     return checks
 
 
+def _backup_checks() -> list[Check]:
+    from .backup import backup_health
+
+    health = backup_health()
+    if not health["enabled"]:
+        return [Check("Automatic backups", "pass", "Automatic backups are disabled.")]
+    if not health["password_configured"]:
+        return [
+            Check(
+                "Automatic backups",
+                "fail",
+                "Automatic backups are enabled but no password is configured.",
+                "Set OSTIUM_BACKUP_PASSWORD or configure the password on the Settings page.",
+            )
+        ]
+    latest = health["latest"]
+    if latest is None:
+        return [
+            Check(
+                "Automatic backups",
+                "warn",
+                "No automatic backup has been created yet.",
+                "Wait for the worker or create a manual backup.",
+            )
+        ]
+
+    checks: list[Check] = []
+    age = health["age_hours"] or 0
+    if health["missing"]:
+        checks.append(
+            Check(
+                "Automatic backups",
+                "fail",
+                f"Latest automatic backup file is missing: {latest.filename}",
+                "Check the backup disk mount and restore point.",
+            )
+        )
+    elif health["stale"]:
+        checks.append(
+            Check(
+                "Automatic backups",
+                "warn",
+                f"Latest automatic backup is {age:.1f} hours old: {latest.filename}",
+                "Check worker logs and the automatic backup password.",
+            )
+        )
+    else:
+        checks.append(Check("Automatic backups", "pass", f"Latest automatic backup is {age:.1f} hours old."))
+
+    if health["verify_ok"] and health["verified_recent"]:
+        checks.append(Check("Backup verification", "pass", "The latest automatic backup was verified recently."))
+    elif health["failed_at"] is not None:
+        checks.append(
+            Check(
+                "Backup verification",
+                "fail",
+                f"The latest automatic backup failed verification: {latest.filename}",
+                "Download the backup and verify it with the backup password; check the backup disk.",
+            )
+        )
+    else:
+        checks.append(
+            Check(
+                "Backup verification",
+                "warn",
+                "The latest automatic backup has not been verified in the last 24 hours.",
+                "The worker retries automatic verification within five minutes.",
+            )
+        )
+    return checks
+
+
 def run_doctor(*, entrypoint: dict | None = None) -> list[dict]:
     checks: list[Check] = []
     if entrypoint is None:
@@ -209,6 +281,7 @@ def run_doctor(*, entrypoint: dict | None = None) -> list[dict]:
     )
 
     checks.extend(_entrypoint_checks(entrypoint))
+    checks.extend(_backup_checks())
 
     if doh_available("https://1.1.1.1/dns-query"):
         checks.append(Check("DoH", "pass", "1.1.1.1 DNS-over-HTTPS is reachable."))

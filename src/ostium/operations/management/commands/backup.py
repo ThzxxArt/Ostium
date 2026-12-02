@@ -24,6 +24,9 @@ class Command(BaseCommand):
         create.add_argument("--password", default="")
         create.add_argument("--note", default="")
         sub.add_parser("list", help="List backups.")
+        verify = sub.add_parser("verify", help="Verify a backup file without changing state.")
+        verify.add_argument("path")
+        verify.add_argument("--password", default="")
         restore = sub.add_parser("restore", help="Restore a backup file (offline recommended).")
         restore.add_argument("path")
         restore.add_argument("--password", default="")
@@ -56,6 +59,44 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"{backup.filename:46} {backup.size:12}  {backup.created_at:%Y-%m-%d %H:%M}  {backup.note}"
             )
+
+    def _verify(self, options):
+        path = Path(options["path"])
+        options["password"] = options["password"] or get_backup_password()
+        if not options["password"]:
+            raise CommandError(
+                "Provide --password, set OSTIUM_BACKUP_PASSWORD, or configure the backup password in Settings."
+            )
+        from ostium.operations.services import record_audit
+
+        try:
+            verification = verify_backup_file(path, password=options["password"])
+        except Exception as exc:
+            record_audit(
+                action="backup.verify_failed",
+                target=path.name[:200],
+                detail={"source": "cli", "error": str(exc)[:500]},
+            )
+            raise CommandError(str(exc)) from exc
+        record_audit(
+            action="backup.verified",
+            target=path.name[:200],
+            detail={
+                "source": "cli",
+                "version": verification["version"],
+                "certs": verification["certs"],
+                "has_runtime_config": verification["has_runtime_config"],
+            },
+        )
+        self.stdout.write(
+            self.style.SUCCESS(
+                "Backup is valid: "
+                f"version={verification['version']} created={verification['created_at']} "
+                f"certs={verification['certs']} "
+                f"runtime_config={'yes' if verification['has_runtime_config'] else 'no'} "
+                f"database_sha256={verification['database_sha256']}"
+            )
+        )
 
     def _restore(self, options):
         path = Path(options["path"])

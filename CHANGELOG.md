@@ -3,6 +3,25 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.17 — 2026-12-02
+
+### Added
+
+- Every automatic backup is verified immediately after creation; unreadable
+  archives write `backup.verify_failed` and raise a critical alert.
+- The worker re-verifies the latest automatic backup when it has not been
+  verified in 24 hours.
+- New alerts: `backup_stale`, `backup_missing` and `backup_verify_failed`.
+- `ostium backup verify <path>` decrypts and validates a backup without changing
+  state, and records the result in the audit log.
+- System backup card shows the last automatic verification; doctor adds
+  `Automatic backups` and `Backup verification` checks.
+
+### Changed
+
+- The backup status card now surfaces stale, missing and failed-verification
+  states instead of only showing file metadata.
+
 ## 0.2.16 — 2026-12-02
 
 ### Added

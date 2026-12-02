@@ -93,6 +93,11 @@ def test_worker_uses_password_file(monkeypatch, settings, tmp_path):
         "create_backup",
         lambda **kwargs: calls.append(kwargs) or Backup.objects.create(filename="auto.ostb", note="auto:worker"),
     )
+    monkeypatch.setattr(
+        backup_module,
+        "verify_backup_file",
+        lambda *args, **kwargs: {"version": "0.2.17", "certs": 0},
+    )
     Worker()._maybe_backup()
     assert calls
     assert calls[0]["password"] == "a-long-backup-password"

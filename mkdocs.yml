@@ -64,6 +64,7 @@ nav:
       - 端口: reference/ports.md
       - PyPI 包说明: pypi-readme.md
   - 质量:
+      - 0.2.17 备份可靠性闭环: review/0.2.17-backup-assurance.md
       - 0.2.16 入口可达性自检: review/0.2.16-entrypoint-health.md
       - 0.2.15 备份与恢复闭环: review/0.2.15-backup-lifecycle.md
       - 0.2.13 UDP 稳定性: review/0.2.13-udp-stability.md

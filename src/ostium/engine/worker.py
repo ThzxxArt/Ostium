@@ -361,6 +361,7 @@ class Worker:
         self._check_certificates()
         self._check_disk()
         self._check_entrypoint()
+        self._check_backup_health()
         self._check_inbounds()
         self._retention()
         self._maybe_backup()
@@ -410,6 +411,99 @@ class Worker:
                 "public": str(public.get("detail", ""))[:300],
             },
         )
+
+    def _check_backup_health(self) -> None:
+        """Verify the latest automatic backup and alert on stale/missing files."""
+
+        from ostium.operations.backup import (
+            backup_file_path,
+            backup_health,
+            get_backup_password,
+            verify_backup_file,
+        )
+        from ostium.operations.models import AuditEvent
+        from ostium.operations.services import record_audit
+
+        health = backup_health()
+        if not health["enabled"]:
+            for fingerprint in ("backup_stale", "backup_missing", "backup_verify_failed"):
+                resolve_alert(fingerprint)
+            return
+        latest = health["latest"]
+        if latest is None:
+            return
+        if health["missing"]:
+            raise_alert(
+                code="backup_missing",
+                level="critical",
+                message=f"Latest automatic backup file is missing: {latest.filename}",
+                fingerprint="backup_missing",
+                detail={"filename": latest.filename},
+            )
+            return
+        resolve_alert("backup_missing")
+
+        if health["stale"]:
+            age = health["age_hours"] or 0
+            raise_alert(
+                code="backup_stale",
+                level="warning",
+                message=f"Latest automatic backup is {age:.1f} hours old: {latest.filename}",
+                fingerprint="backup_stale",
+                detail={"filename": latest.filename, "age_hours": round(age, 1)},
+            )
+        else:
+            resolve_alert("backup_stale")
+
+        if not health["needs_verify"]:
+            if health["verify_ok"]:
+                resolve_alert("backup_verify_failed")
+            elif health["failed_at"] is not None:
+                event = (
+                    AuditEvent.objects.filter(target=latest.filename, action="backup.verify_failed")
+                    .order_by("-created_at")
+                    .first()
+                )
+                error = str((event.detail or {}).get("error", ""))[:300] if event else ""
+                raise_alert(
+                    code="backup_verify_failed",
+                    level="critical",
+                    message=f"Latest automatic backup failed verification: {latest.filename}",
+                    fingerprint="backup_verify_failed",
+                    detail={"filename": latest.filename, "error": error},
+                )
+            return
+
+        password = get_backup_password()
+        if not password:
+            return
+        try:
+            result = verify_backup_file(backup_file_path(latest.filename), password=password)
+        except Exception as exc:
+            record_audit(
+                action="backup.verify_failed",
+                target=latest.filename,
+                detail={"note": "auto:worker", "source": "scheduled", "error": str(exc)[:500]},
+            )
+            raise_alert(
+                code="backup_verify_failed",
+                level="critical",
+                message=f"Latest automatic backup failed verification: {latest.filename}: {exc}",
+                fingerprint="backup_verify_failed",
+                detail={"filename": latest.filename, "error": str(exc)[:300]},
+            )
+        else:
+            record_audit(
+                action="backup.verified",
+                target=latest.filename,
+                detail={
+                    "note": "auto:worker",
+                    "source": "scheduled",
+                    "version": result["version"],
+                    "certs": result["certs"],
+                },
+            )
+            resolve_alert("backup_verify_failed")
 
     def _check_inbounds(self) -> None:
         state = RuntimeState.load()
@@ -496,7 +590,12 @@ class Worker:
     def _maybe_backup(self) -> None:
         if not runtime_config.auto_backup_enabled:
             return
-        from ostium.operations.backup import create_backup, get_backup_password
+        from ostium.operations.backup import (
+            backup_file_path,
+            create_backup,
+            get_backup_password,
+            verify_backup_file,
+        )
 
         password = get_backup_password()
         if not password:
@@ -509,7 +608,6 @@ class Worker:
             return
         resolve_alert("backup_failed:password")
 
-        last = None
         from ostium.operations.models import Backup
 
         last = Backup.objects.filter(note__startswith="auto:").order_by("-created_at").first()
@@ -519,12 +617,6 @@ class Worker:
 
         try:
             backup = create_backup(password=password, note="auto:worker")
-            record_audit(
-                action="backup.created",
-                target=backup.filename,
-                detail={"note": "auto:worker", "size": backup.size},
-            )
-            resolve_alert("backup_failed:run")
         except Exception as exc:
             logger.exception("automatic backup failed")
             record_audit(
@@ -537,6 +629,44 @@ class Worker:
                 message=f"Automatic backup failed: {exc}",
                 fingerprint="backup_failed:run",
             )
+            return
+
+        record_audit(
+            action="backup.created",
+            target=backup.filename,
+            detail={"note": "auto:worker", "size": backup.size},
+        )
+        resolve_alert("backup_failed:run")
+
+        # A backup that cannot be decrypted is not a backup. Verify every new
+        # automatic archive immediately and surface failures as an alert.
+        try:
+            result = verify_backup_file(backup_file_path(backup.filename), password=password)
+        except Exception as exc:
+            record_audit(
+                action="backup.verify_failed",
+                target=backup.filename,
+                detail={"note": "auto:worker", "source": "post-create", "error": str(exc)[:500]},
+            )
+            raise_alert(
+                code="backup_verify_failed",
+                level="critical",
+                message=f"New automatic backup failed verification: {backup.filename}: {exc}",
+                fingerprint="backup_verify_failed",
+                detail={"filename": backup.filename, "error": str(exc)[:300]},
+            )
+        else:
+            record_audit(
+                action="backup.verified",
+                target=backup.filename,
+                detail={
+                    "note": "auto:worker",
+                    "source": "post-create",
+                    "version": result["version"],
+                    "certs": result["certs"],
+                },
+            )
+            resolve_alert("backup_verify_failed")
 
     # -- locking ---------------------------------------------------------------
 

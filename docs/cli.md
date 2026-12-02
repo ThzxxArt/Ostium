@@ -61,6 +61,8 @@ ostium cert delete test.local
 ```bash
 ostium backup create --password '...'
 ostium backup list
+ostium backup verify /var/lib/ostium/backups/ostium-backup-....ostb
+ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...' --dry-run
 ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...'
 ```
 

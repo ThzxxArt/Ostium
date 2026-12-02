@@ -85,6 +85,9 @@ UUID 或证书私钥。
 | `certificate_expired` | 证书已过期 |
 | `disk_low` | 数据盘 <1 GiB |
 | `entrypoint_unhealthy` | Caddy 8443 或公网 HTTPS 入口连续两次检查失败 |
+| `backup_stale` | 最新自动备份超过 30 小时 |
+| `backup_missing` | 最新自动备份记录存在但文件丢失 |
+| `backup_verify_failed` | 最新自动备份无法解密或校验失败 |
 | `inbound_unhealthy` | 已启用线路端口未监听或配置异常 |
 | `backup.created` | 审计事件：自动备份已创建 |
 | `backup.failed` | 审计事件：自动备份失败 |

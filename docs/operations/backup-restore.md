@@ -81,6 +81,28 @@ worker 会写入 `backup.failed` 审计并触发 `backup_failed` 告警。
 成功写 `backup.verified`，失败写 `backup.verify_failed`。审计只记录错误摘要，
 不会包含密码。
 
+也可以从 CLI 验证：
+
+```bash
+ostium backup verify /var/lib/ostium/backups/ostium-backup-....ostb
+```
+
+自动验证：
+
+- worker 每次创建自动备份后立即解密校验；
+- 最新自动备份超过 24 小时没有验证时，worker 会重新验证；
+- 验证失败不会删除备份文件，方便排查；
+- 连续失败会触发 `backup_verify_failed` 告警，最多每 24 小时重试一次，避免
+  审计和日志被刷屏。
+
+备份健康状态还会检查：
+
+- `backup_stale`：最新自动备份超过 30 小时；
+- `backup_missing`：数据库有记录但磁盘文件不存在。
+
+系统页「备份状态」显示最近自动验证时间；`ostium doctor` 增加
+`Automatic backups` 和 `Backup verification` 检查。
+
 ## 删除
 
 备份详情页或「系统 → 最近备份」可以删除备份：

@@ -109,6 +109,7 @@ def test_maintenance_runs_all(monkeypatch, tmp_path, settings):
         "_check_certificates",
         "_check_disk",
         "_check_entrypoint",
+        "_check_backup_health",
         "_check_inbounds",
         "_retention",
         "_maybe_backup",
@@ -119,6 +120,7 @@ def test_maintenance_runs_all(monkeypatch, tmp_path, settings):
         "_check_certificates",
         "_check_disk",
         "_check_entrypoint",
+        "_check_backup_health",
         "_check_inbounds",
         "_retention",
         "_maybe_backup",
@@ -141,6 +143,12 @@ def test_maybe_backup_success(monkeypatch, tmp_path, settings):
         "create_backup",
         lambda **kwargs: calls.append(kwargs) or Backup.objects.create(filename="auto.ostb", note="auto:worker"),
     )
+    monkeypatch.setattr(
+        backup_module,
+        "verify_backup_file",
+        lambda *args, **kwargs: {"version": "0.2.17", "certs": 0},
+    )
     Worker()._maybe_backup()
     assert calls
     assert AuditEvent.objects.filter(action="backup.created", target="auto.ostb").exists()
+    assert AuditEvent.objects.filter(action="backup.verified", target="auto.ostb").exists()
