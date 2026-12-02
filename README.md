@@ -378,7 +378,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.22`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.23`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -498,6 +498,8 @@ ostium user subscription alice --reveal
 ostium user delete alice
 ostium user export --format csv --output /tmp/users.csv
 ostium user import /tmp/users.csv --dry-run
+ostium user traffic alice --days 30 --format csv --output /tmp/alice.csv
+ostium stats --days 7
 
 # 线路
 ostium inbound init --enable vless,shadowsocks
@@ -749,6 +751,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.22 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.23 · Made for the quiet corner of the internet.</sub>
 
 </div>

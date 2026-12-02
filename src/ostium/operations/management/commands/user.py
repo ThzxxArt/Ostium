@@ -11,7 +11,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from ostium.operations.services import record_audit
-from ostium.operations.user_data import read_user_rows, render_user_export
+from ostium.operations.user_data import (
+    read_user_rows,
+    render_traffic_export,
+    render_user_export,
+    traffic_rows,
+)
 from ostium.proxy.models import ProxyUser, validate_user_name
 from ostium.proxy.services import create_proxy_user, filter_users, parse_size
 from ostium.subscriptions.services import masked_token, subscription_links
@@ -79,6 +84,12 @@ class Command(BaseCommand):
         subscription.add_argument("name")
         subscription.add_argument("--reveal", action="store_true")
         subscription.add_argument("--json", action="store_true")
+
+        traffic = sub.add_parser("traffic", help="Export one user's daily traffic.")
+        traffic.add_argument("name")
+        traffic.add_argument("--days", type=int, default=30)
+        traffic.add_argument("--format", choices=("csv", "json"), default="csv")
+        traffic.add_argument("--output", default="")
 
         export = sub.add_parser("export", help="Export users as CSV or JSON.")
         export.add_argument("--format", choices=("csv", "json"), default="csv")
@@ -254,6 +265,25 @@ class Command(BaseCommand):
             self.stdout.write(f"  {link['label']}: {link['url']}")
         if not options["reveal"]:
             self.stdout.write("Use --reveal to print the full URLs (recorded as a sensitive terminal action).")
+
+    def _traffic(self, options):
+        if not 1 <= options["days"] <= 365:
+            raise CommandError("--days must be between 1 and 365.")
+        user = _find(options["name"])
+        rows = traffic_rows(user, options["days"])
+        body, _content_type = render_traffic_export(rows, options["format"])
+        if options["output"]:
+            target = Path(options["output"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body, encoding="utf-8")
+            self.stdout.write(self.style.SUCCESS(f"Exported {len(rows)} day(s) to {target}."))
+        else:
+            self.stdout.write(body, ending="")
+        record_audit(
+            action="user.traffic_exported",
+            target=user.name,
+            detail={"format": options["format"], "days": options["days"], "rows": len(rows), "source": "cli"},
+        )
 
     def _export(self, options):
         queryset = filter_users(

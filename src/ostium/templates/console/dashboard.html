@@ -338,6 +338,25 @@
                 </div>
             {% endif %}
         </section>
+        <section class="panel span-7">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "lan" %} 今日线路占比</div>
+                <a class="link-quiet" href="{% url 'console:inbounds' %}">线路详情</a>
+            </div>
+            <div class="panel-body stack">
+                {% for item in inbound_share %}
+                    <div>
+                        <div class="row-split">
+                            <span class="text-sm">{{ item.label }}</span>
+                            <span class="mono text-xs">{{ item.total|bytes }} · {{ item.percent }}%</span>
+                        </div>
+                        <div class="progress mt-1">
+                            <span style="width:{{ item.percent }}%"></span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
         <section class="panel span-5">
             <div class="panel-head">
                 <div class="panel-title">{% icon "zap" %} 快捷操作</div>

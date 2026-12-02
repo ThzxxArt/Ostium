@@ -681,12 +681,14 @@ class Worker:
         from datetime import timedelta
 
         from ostium.operations.models import AuditEvent, Backup
-        from ostium.proxy.models import TrafficDaily
+        from ostium.proxy.models import InboundTrafficDaily, TrafficDaily
 
         traffic_days = max(1, int(runtime_config.traffic_retention_days or 90))
         audit_days = max(1, int(runtime_config.audit_retention_days or 365))
         keep = max(1, int(runtime_config.auto_backup_keep or 7))
-        TrafficDaily.objects.filter(day__lt=timezone.localdate() - timedelta(days=traffic_days)).delete()
+        cutoff = timezone.localdate() - timedelta(days=traffic_days)
+        TrafficDaily.objects.filter(day__lt=cutoff).delete()
+        InboundTrafficDaily.objects.filter(day__lt=cutoff).delete()
         AuditEvent.objects.filter(created_at__lt=timezone.now() - timedelta(days=audit_days)).delete()
         automatic = list(Backup.objects.filter(note__startswith="auto:").order_by("-created_at", "-id"))
         for old_backup in automatic[keep:]:

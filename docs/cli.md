@@ -32,6 +32,7 @@ ostium user import /tmp/users.csv --dry-run
 ostium user import /tmp/users.csv
 ostium user bulk --status expired --disable --dry-run
 ostium user bulk --status expired --delete --yes
+ostium user traffic alice --days 30 --format csv --output /tmp/alice.csv
 ```
 
 ## 线路
@@ -71,6 +72,13 @@ ostium backup verify /var/lib/ostium/backups/ostium-backup-....ostb
 ostium backup copy /var/lib/ostium/backups/ostium-backup-....ostb
 ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...' --dry-run
 ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...'
+```
+
+## 流量统计
+
+```bash
+ostium stats --days 7
+ostium stats --days 30 --json
 ```
 
 ## 审计与升级前检查

@@ -59,7 +59,7 @@ from ostium.operations.forms import (
 )
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import record_audit
-from ostium.operations.user_data import render_user_export
+from ostium.operations.user_data import render_traffic_export, render_user_export, traffic_rows
 from ostium.proxy.health import check_inbounds, pick_random_port, pick_reality_target
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
 from ostium.proxy.services import filter_users, mark_dirty
@@ -110,6 +110,23 @@ def dashboard(request):
     today_totals = TrafficDaily.objects.filter(day=timezone.localdate()).aggregate(
         up=Sum("uplink"), down=Sum("downlink")
     )
+    inbound_today = {
+        row["kind"]: (row["uplink"] or 0) + (row["downlink"] or 0)
+        for row in InboundTrafficDaily.objects.filter(day=timezone.localdate())
+        .values("kind")
+        .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
+    }
+    inbound_total = sum(inbound_today.values())
+    inbound_labels = dict(Inbound.Kind.choices)
+    inbound_share = [
+        {
+            "kind": kind,
+            "label": label,
+            "total": inbound_today.get(kind, 0),
+            "percent": round(inbound_today.get(kind, 0) * 100 / inbound_total, 1) if inbound_total else 0,
+        }
+        for kind, label in inbound_labels.items()
+    ]
     online_users = list(ProxyUser.objects.filter(last_seen_at__gte=now - timedelta(seconds=60)))
     top_online = []
     for user in online_users:
@@ -240,6 +257,7 @@ def dashboard(request):
         "total_uplink_rate": total_uplink_rate,
         "total_downlink_rate": total_downlink_rate,
         "series": _fill_series(7),
+        "inbound_share": inbound_share,
         "top_online": top_online[:5],
         "health": health,
         "alerts": Alert.objects.filter(acknowledged_at__isnull=True)[:5],
@@ -311,6 +329,31 @@ def users_export(request):
     response = HttpResponse(body, content_type=content_type)
     timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
     response["Content-Disposition"] = f'attachment; filename="ostium-users-{timestamp}.{fmt}"'
+    return response
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET"])
+def user_traffic_export(request, user_id):
+    user = get_object_or_404(ProxyUser, pk=user_id)
+    fmt = request.GET.get("format", "csv")
+    if fmt not in {"csv", "json"}:
+        return HttpResponseBadRequest("Unknown export format.")
+    try:
+        days = min(365, max(1, int(request.GET.get("days", 30))))
+    except ValueError:
+        days = 30
+    rows = traffic_rows(user, days)
+    body, content_type = render_traffic_export(rows, fmt)
+    record_audit(
+        action="user.traffic_exported",
+        request=request,
+        target=user.name,
+        detail={"format": fmt, "days": days, "rows": len(rows)},
+    )
+    response = HttpResponse(body, content_type=content_type)
+    timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
+    response["Content-Disposition"] = f'attachment; filename="ostium-{user.name}-traffic-{timestamp}.{fmt}"'
     return response
 
 

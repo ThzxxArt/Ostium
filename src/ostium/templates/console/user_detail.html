@@ -22,6 +22,8 @@
             </div>
         </div>
         <div class="page-actions">
+            <a class="btn"
+               href="{% url 'console:user_traffic_export' user.pk %}?format=csv">{% icon "download" %} 导出流量</a>
             <a class="btn btn--ghost" href="{% url 'console:users' %}">返回列表</a>
         </div>
     </div>

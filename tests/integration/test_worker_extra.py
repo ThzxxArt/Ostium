@@ -104,7 +104,7 @@ def test_retention_deletes_old_rows(tmp_path, settings):
     from django.utils import timezone
 
     from ostium.operations.models import AuditEvent
-    from ostium.proxy.models import TrafficDaily
+    from ostium.proxy.models import InboundTrafficDaily, TrafficDaily
 
     settings.OSTIUM_DATA_DIR = str(tmp_path)
     from constance import config
@@ -117,9 +117,15 @@ def test_retention_deletes_old_rows(tmp_path, settings):
         uplink=1,
         downlink=1,
     )
+    old_inbound = InboundTrafficDaily.objects.create(
+        kind="vless", day=date.today() - timedelta(days=10), uplink=1, downlink=1
+    )
+    new_inbound = InboundTrafficDaily.objects.create(kind="vless", day=date.today(), uplink=1, downlink=1)
     AuditEvent.objects.create(action="old.event", created_at=timezone.now() - timedelta(days=10))
     Worker()._retention()
     assert not TrafficDaily.objects.filter(pk=row.pk).exists()
+    assert not InboundTrafficDaily.objects.filter(pk=old_inbound.pk).exists()
+    assert InboundTrafficDaily.objects.filter(pk=new_inbound.pk).exists()
     assert not AuditEvent.objects.filter(action="old.event").exists()
 
 

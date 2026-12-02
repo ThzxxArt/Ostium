@@ -3,6 +3,22 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.23 — 2026-12-02
+
+### Added
+
+- Dashboard "今日线路占比" with per-inbound traffic totals and percentages.
+- `ostium stats --days 7 [--json]` for user/inbound traffic summaries and top
+  users.
+- Per-user traffic export from the user detail page and
+  `ostium user traffic <name> --days 30 --format csv|json`.
+- Audit event `user.traffic_exported`.
+
+### Fixed
+
+- `InboundTrafficDaily` rows now follow the same traffic retention window as
+  user daily traffic and are pruned by the worker.
+
 ## 0.2.22 — 2026-12-02
 
 ### Added

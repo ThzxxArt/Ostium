@@ -57,6 +57,38 @@ def render_user_export(users, fmt: str) -> tuple[str, str]:
     raise ValueError("Unsupported user export format.")
 
 
+def traffic_rows(user: ProxyUser, days: int) -> list[dict[str, Any]]:
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from ostium.proxy.models import TrafficDaily
+
+    start = timezone.localdate() - timedelta(days=days - 1)
+    rows = TrafficDaily.objects.filter(user=user, day__gte=start).order_by("day").values("day", "uplink", "downlink")
+    return [
+        {
+            "day": row["day"].isoformat(),
+            "uplink": row["uplink"] or 0,
+            "downlink": row["downlink"] or 0,
+            "total": (row["uplink"] or 0) + (row["downlink"] or 0),
+        }
+        for row in rows
+    ]
+
+
+def render_traffic_export(rows: list[dict[str, Any]], fmt: str) -> tuple[str, str]:
+    if fmt == "json":
+        return json.dumps(rows, ensure_ascii=False, indent=2), "application/json"
+    if fmt == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=("day", "uplink", "downlink", "total"))
+        writer.writeheader()
+        writer.writerows(rows)
+        return buffer.getvalue(), "text/csv; charset=utf-8"
+    raise ValueError("Unsupported traffic export format.")
+
+
 def read_user_rows(path: Path) -> list[dict[str, Any]]:
     if path.suffix.lower() == ".json":
         payload = json.loads(path.read_text(encoding="utf-8"))

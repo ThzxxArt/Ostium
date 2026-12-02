@@ -26,6 +26,20 @@ def test_inbounds_page_shows_today_and_month_traffic(admin_client, inbounds):
 
 
 @pytest.mark.django_db
+def test_dashboard_shows_inbound_share(admin_client, inbounds):
+    today = timezone.localdate()
+    InboundTrafficDaily.objects.create(kind="vless", day=today, uplink=75, downlink=75)
+    InboundTrafficDaily.objects.create(kind="trojan", day=today, uplink=25, downlink=25)
+    response = admin_client.get("/")
+    assert response.status_code == 200
+    share = {item["kind"]: item for item in response.context["inbound_share"]}
+    assert share["vless"]["total"] == 150
+    assert share["vless"]["percent"] == 75.0
+    assert share["trojan"]["percent"] == 25.0
+    assert share["hysteria2"]["percent"] == 0
+
+
+@pytest.mark.django_db
 def test_stats_inbound_api(api_client, inbounds):
     today = timezone.localdate()
     InboundTrafficDaily.objects.create(kind="vless", day=today, uplink=100, downlink=200)

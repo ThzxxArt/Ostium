@@ -12,6 +12,7 @@ urlpatterns = [
     path("users/new/", console_views.user_create, name="user_create"),
     path("users/export/", console_views.users_export, name="users_export"),
     path("users/<uuid:user_id>/subscription-check/", console_views.subscription_check, name="subscription_check"),
+    path("users/<uuid:user_id>/traffic/", console_views.user_traffic_export, name="user_traffic_export"),
     path("users/<uuid:user_id>/", console_views.user_detail, name="user_detail"),
     path("inbounds/", console_views.inbounds, name="inbounds"),
     path("inbounds/health/", console_views.inbound_health, name="inbound_health"),
