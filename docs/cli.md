@@ -67,6 +67,16 @@ ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password 
 ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...'
 ```
 
+## 审计与升级前检查
+
+```bash
+ostium audit export --format csv --output /tmp/audit.csv
+ostium audit export --format json --action user --since 2026-01-01
+ostium preflight
+ostium preflight --json
+ostium preflight --strict
+```
+
 ## 订阅自检
 
 ```bash

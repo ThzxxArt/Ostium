@@ -190,6 +190,54 @@ def test_worker_alerts_when_copy_fails(settings, tmp_path, monkeypatch):
 
 
 @pytest.mark.django_db
+def test_worker_retries_failed_copy_and_resolves(settings, tmp_path, monkeypatch):
+    from constance import config
+
+    from ostium.engine.worker import Worker
+    from ostium.operations.services import raise_alert
+
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    monkeypatch.setenv("OSTIUM_BACKUP_PASSWORD", "a-long-backup-password")
+    monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")
+    config.auto_backup_enabled = True
+    backup = create_backup(password="a-long-backup-password", note="auto:worker")
+    AuditEvent.objects.create(action="backup.copy_failed", target=backup.filename, detail={"error": "old"})
+    raise_alert(code="backup_copy_failed", message="old", fingerprint="backup_copy_failed")
+    worker = Worker()
+    worker._check_backup_copy()
+    assert AuditEvent.objects.filter(action="backup.copied", target=backup.filename).exists()
+    assert Alert.objects.get(fingerprint="backup_copy_failed").resolved_at is not None
+    assert worker.next_copy_retry == 0
+
+
+@pytest.mark.django_db
+def test_worker_copy_retry_backoff(settings, tmp_path, monkeypatch):
+    from constance import config
+
+    from ostium.engine.worker import Worker
+
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    monkeypatch.setenv("OSTIUM_BACKUP_PASSWORD", "a-long-backup-password")
+    monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")
+    config.auto_backup_enabled = True
+    backup = create_backup(password="a-long-backup-password", note="auto:worker")
+    AuditEvent.objects.create(action="backup.copy_failed", target=backup.filename, detail={"error": "old"})
+    calls = []
+    monkeypatch.setattr(
+        backup_module,
+        "run_backup_copy",
+        lambda *args, **kwargs: calls.append(args) or CopyResult(True, False, "still failing"),
+    )
+    worker = Worker()
+    worker._check_backup_copy()
+    assert len(calls) == 1
+    assert worker.next_copy_retry > 0
+    worker._check_backup_copy()
+    assert len(calls) == 1
+    assert Alert.objects.filter(code="backup_copy_failed").exists()
+
+
+@pytest.mark.django_db
 def test_backup_overview_reports_copy_status(settings, tmp_path, monkeypatch):
     settings.OSTIUM_DATA_DIR = str(tmp_path)
     monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")

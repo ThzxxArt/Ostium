@@ -22,6 +22,16 @@ ostium_active_users
 ostium_online_users
 ostium_unacknowledged_alerts
 ostium_disk_free_bytes
+ostium_backup_last_created_timestamp
+ostium_backup_last_verified_timestamp
+ostium_backup_verify_ok
+ostium_backup_copy_configured
+ostium_backup_copy_ok
+ostium_backup_total_bytes
+ostium_entrypoint_configured
+ostium_entrypoint_ok
+ostium_certificate_expires_seconds{domain="..."}
+ostium_users_expiring_7d
 ```
 
 示例抓取配置：
@@ -91,6 +101,7 @@ UUID 或证书私钥。
 | `backup_missing` | 最新自动备份记录存在但文件丢失 |
 | `backup_verify_failed` | 最新自动备份无法解密或校验失败 |
 | `backup_copy_failed` | 配置了异地复制命令，但最近一次执行失败 |
+| `user_expiring` | 启用中的用户将在 7 天内到期；1 天内为 critical |
 | `inbound_unhealthy` | 已启用线路端口未监听或配置异常 |
 | `backup.created` | 审计事件：自动备份已创建 |
 | `backup.failed` | 审计事件：自动备份失败 |

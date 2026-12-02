@@ -64,6 +64,7 @@ nav:
       - 端口: reference/ports.md
       - PyPI 包说明: pypi-readme.md
   - 质量:
+      - 0.2.19 五项核心运维迭代: review/0.2.19-five-features.md
       - 0.2.18 异地备份复制: review/0.2.18-offsite-copy.md
       - 0.2.17 备份可靠性闭环: review/0.2.17-backup-assurance.md
       - 0.2.16 入口可达性自检: review/0.2.16-entrypoint-health.md

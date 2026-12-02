@@ -44,6 +44,8 @@
                    href="?status=online{% if query %}&q={{ query|urlencode }}{% endif %}">在线</a>
                 <a class="{% if status == 'disabled' %}is-active{% endif %}"
                    href="?status=disabled{% if query %}&q={{ query|urlencode }}{% endif %}">已禁用</a>
+                <a class="{% if status == 'expiring' %}is-active{% endif %}"
+                   href="?status=expiring{% if query %}&q={{ query|urlencode }}{% endif %}">即将到期</a>
                 <a class="{% if status == 'expired' %}is-active{% endif %}"
                    href="?status=expired{% if query %}&q={{ query|urlencode }}{% endif %}">已到期</a>
                 <a class="{% if status == 'quota' %}is-active{% endif %}"

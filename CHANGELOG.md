@@ -3,6 +3,24 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.19 — 2026-12-02
+
+### Added
+
+- Prometheus metrics for backup age/verification/copy state, entrypoint health,
+  certificate expiry and users expiring within seven days.
+- Audit export as CSV or JSON from the console and via
+  `ostium audit export ...`; exports are themselves audited.
+- `ostium preflight` for upgrade readiness, with `--json` and `--strict`.
+- Automatic retry of failed offsite backup copies with a 30-minute backoff.
+- Worker alerts for enabled users expiring within seven days; the users page
+  adds an "expiring" filter.
+
+### Changed
+
+- The console audit page exposes CSV/JSON export buttons that preserve the
+  current filters.
+
 ## 0.2.18 — 2026-12-02
 
 ### Added

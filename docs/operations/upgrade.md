@@ -6,8 +6,14 @@ Ostium 不提供 0.1.x 迁移路径。0.2.0 是全新安装版本。
 
 1. 创建加密备份。
 2. 记录当前版本与 `ostium status --json`。
-3. 确认新版本 changelog 与 sing-box tag。
-4. 在维护窗口执行（worker 重启会中断隧道 1–3 秒）。
+3. 运行升级前检查：
+
+```bash
+sudo -u ostium /usr/local/bin/ostium preflight
+```
+
+4. 确认新版本 changelog 与 sing-box tag。
+5. 在维护窗口执行（worker 重启会中断隧道 1–3 秒）。
 
 ## systemd
 

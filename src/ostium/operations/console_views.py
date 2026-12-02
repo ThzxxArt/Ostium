@@ -30,6 +30,7 @@ from ostium.engine.clash import ClashClient, ClashError
 from ostium.engine.runtime import read_usage, tail_file
 from ostium.engine.supervisor import binary_version, disk_free_bytes
 from ostium.formatting import format_bytes
+from ostium.operations.audit_export import render_audit_export
 from ostium.operations.backup import (
     BackupError,
     backup_file_path,
@@ -264,6 +265,8 @@ def users(request):
         queryset = queryset.filter(enabled=False)
     elif status == "expired":
         queryset = queryset.filter(enabled=True, expires_at__lte=now)
+    elif status == "expiring":
+        queryset = queryset.filter(enabled=True, expires_at__gt=now, expires_at__lte=now + timedelta(days=7))
     elif status == "quota":
         queryset = queryset.filter(enabled=True, quota_bytes__gt=0).filter(used_bytes__gte=models_f("quota_bytes"))
     elif status == "online":
@@ -918,6 +921,19 @@ def audit(request):
         queryset = queryset.filter(actor__username__icontains=actor)
     if target:
         queryset = queryset.filter(target__icontains=target)
+    download = request.GET.get("download", "")
+    if download in {"csv", "json"}:
+        events = list(queryset[:50000])
+        body, content_type = render_audit_export(events, download)
+        record_audit(
+            action="audit.exported",
+            request=request,
+            detail={"format": download, "count": len(events)},
+        )
+        response = HttpResponse(body, content_type=content_type)
+        timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
+        response["Content-Disposition"] = f'attachment; filename="ostium-audit-{timestamp}.{download}"'
+        return response
     return render(
         request,
         "console/audit.html",

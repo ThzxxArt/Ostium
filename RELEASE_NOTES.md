@@ -1,56 +1,37 @@
-# Ostium Server 0.2.18 — Release Notes
+# Ostium Server 0.2.19 — Release Notes
 
-Ostium 0.2.18 adds the missing disaster-recovery step: an optional, audited
-offsite copy hook for automatic backups. The command is configured in the
-environment, never in the database or a backup archive.
+Ostium 0.2.19 is a five-item operations iteration: stronger observability, audit
+export, offsite-copy retry, user-expiry alerts and an upgrade preflight command.
 
 ## Added
 
-- **Offsite copy hook**
-  - `OSTIUM_BACKUP_COPY_COMMAND` in `/etc/ostium/ostium.env` or the Docker env
-    file;
-  - `{file}` is replaced with the new automatic backup path;
-  - runs without a shell, with a 300-second timeout;
-  - runs only after the automatic backup is created and verified.
-- **`ostium backup copy <path>`** for manual copies of any backup.
-- **Audit**: `backup.copied`, `backup.copy_failed`.
-- **Alert**: `backup_copy_failed` when a configured copy fails; local backup is
-  kept and remains usable.
-- **System page**: offsite-copy state and latest result.
-- **Doctor**: `Offsite copy` check warns when unconfigured or when the last copy
-  failed.
-- **Env examples** and rclone/object-storage guidance.
-
-## Behaviour
-
-- The command is split with `shlex` and executed without a shell. Passwords and
-  tokens must live in rclone/S3 configuration, not in the command.
-- stdout/stderr are not written to audit details; only exit status and duration
-  are recorded.
-- Same-disk backups remain a local recovery point, not disaster recovery. The UI
-  and doctor explicitly say so when offsite copy is not configured.
+1. **Prometheus metrics**
+   - backup creation/verification timestamps and verification state;
+   - offsite copy configured/last result and total backup bytes;
+   - console entrypoint configured/healthy;
+   - per-domain certificate expiry timestamps;
+   - enabled users expiring within seven days.
+2. **Audit export**
+   - console CSV/JSON export preserving the current action/actor/target filters;
+   - `ostium audit export --format csv|json`.
+3. **Automatic offsite-copy retry**
+   - failed copies retry with a 30-minute backoff;
+   - successful retry resolves `backup_copy_failed`.
+4. **User expiry alerts**
+   - warning at seven days, critical at one day;
+   - automatically resolved when the user is extended or disabled;
+   - new "即将到期" users filter.
+5. **Upgrade preflight**
+   - `ostium preflight` reuses doctor checks;
+   - `--json` for automation and `--strict` to fail on warnings.
 
 ## Verification
 
 ```text
-503 passed, 3 skipped
-coverage 90.17%
+518 passed, 3 skipped
+coverage 90.05%
 UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
-```
-
-## Server verification
-
-The production instance was upgraded in place and verified:
-
-```text
-healthz / readyz: 200, version 0.2.18, revision 36/36
-pre-upgrade backup created automatically
-backup copy smoke test: PASS
-source and copied archive SHA256: identical
-audit: backup.copied
-doctor: Automatic backups / Backup verification PASS
-doctor: Offsite copy WARN (copy command not configured in production)
 ```
 
 ## Install
@@ -61,21 +42,21 @@ curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
 ```
 
 ```bash
-pip install ostium-ctl==0.2.18
-docker pull ghcr.io/thzxxart/ostium-server:0.2.18
+pip install ostium-ctl==0.2.19
+docker pull ghcr.io/thzxxart/ostium-server:0.2.19
 ```
 
 ## Upgrade
 
-0.2.0–0.2.17 can upgrade in place:
+0.2.0–0.2.18 can upgrade in place:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
-  | sudo bash -s -- upgrade --version 0.2.18
+  | sudo bash -s -- upgrade --version 0.2.19
 ```
 
 ## Published channels
 
-- PyPI: https://pypi.org/project/ostium-ctl/0.2.18/
-- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.18` and `:latest`
-- GitHub Release: `v0.2.18`
+- PyPI: https://pypi.org/project/ostium-ctl/0.2.19/
+- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.19` and `:latest`
+- GitHub Release: `v0.2.19`

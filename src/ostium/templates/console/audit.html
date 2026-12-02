@@ -13,8 +13,8 @@
 {% endblock %}
 {% block content %}
     <section class="panel">
-        <div class="panel-head">
-            <form method="get" class="search-bar">
+        <div class="panel-head flex-wrap">
+            <form method="get" class="search-bar" style="flex:1">
                 <select class="select"
                         name="action"
                         style="width:auto;
@@ -37,7 +37,13 @@
                 </label>
                 <button class="btn btn--sm" type="submit">筛选</button>
             </form>
-            <span class="badge">{{ page.paginator.count }} 条</span>
+            <div class="flex gap-1">
+                <a class="btn btn--sm"
+                   href="?{{ request.GET.urlencode }}&download=csv">{% icon "download" "w-3.5 h-3.5" %} CSV</a>
+                <a class="btn btn--sm"
+                   href="?{{ request.GET.urlencode }}&download=json">{% icon "download" "w-3.5 h-3.5" %} JSON</a>
+                <span class="badge">{{ page.paginator.count }} 条</span>
+            </div>
         </div>
         {% if page.object_list %}
             <div class="table-wrap">

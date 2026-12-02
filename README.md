@@ -376,7 +376,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.18`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.19`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -511,6 +511,8 @@ ostium cert list
 # 运维
 ostium backup create --password '...'
 ostium backup restore /var/lib/ostium/backups/ostium-backup-....ostb --password '...'
+ostium audit export --format csv --output /tmp/audit.csv
+ostium preflight
 ostium doctor --json
 ostium diagnostics export --output /tmp/ostium-diag.tar.gz
 ostium status --json
@@ -573,7 +575,7 @@ curl -fsS http://127.0.0.1:8000/readyz      # DB + worker + sing-box
 curl -fsS http://127.0.0.1:8000/metrics     # Prometheus
 ```
 
-指标：`ostium_worker_alive`、`ostium_singbox_running`、`ostium_active_users`、`ostium_online_users`、`ostium_unacknowledged_alerts`、`ostium_disk_free_bytes`。
+指标：`ostium_worker_alive`、`ostium_singbox_running`、`ostium_active_users`、`ostium_online_users`、`ostium_unacknowledged_alerts`、`ostium_disk_free_bytes`，以及备份、入口、证书和即将到期用户指标。
 
 ### 备份
 
@@ -742,6 +744,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.18 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.19 · Made for the quiet corner of the internet.</sub>
 
 </div>

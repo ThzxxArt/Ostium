@@ -41,6 +41,7 @@ class Worker:
         self.next_retry_at: float | None = None
         self.failed_revision: int | None = None
         self.entrypoint_failures = 0
+        self.next_copy_retry = 0.0
         self.last_flush = 0.0
 
     # -- lifecycle -------------------------------------------------------------
@@ -359,9 +360,11 @@ class Worker:
 
     def _maintenance(self) -> None:
         self._check_certificates()
+        self._check_user_expiry()
         self._check_disk()
         self._check_entrypoint()
         self._check_backup_health()
+        self._check_backup_copy()
         self._check_inbounds()
         self._retention()
         self._maybe_backup()
@@ -505,6 +508,44 @@ class Worker:
             )
             resolve_alert("backup_verify_failed")
 
+    def _check_backup_copy(self) -> None:
+        """Retry a failed offsite copy with a 30-minute backoff."""
+
+        from ostium.operations.backup import (
+            backup_copy_status,
+            backup_file_path,
+            backup_health,
+            run_backup_copy,
+        )
+
+        health = backup_health()
+        latest = health["latest"]
+        if not health["enabled"] or latest is None or health["missing"]:
+            return
+        status = backup_copy_status()
+        if not status["configured"] or not status["last_failed"]:
+            if status["last_ok"]:
+                resolve_alert("backup_copy_failed")
+            self.next_copy_retry = 0.0
+            return
+
+        now = time.monotonic()
+        if now < self.next_copy_retry:
+            return
+        result = run_backup_copy(backup_file_path(latest.filename))
+        if result.ok:
+            self.next_copy_retry = 0.0
+            resolve_alert("backup_copy_failed")
+            return
+        self.next_copy_retry = now + 1800
+        raise_alert(
+            code="backup_copy_failed",
+            level="warning",
+            message=f"Offsite backup copy failed: {result.detail}",
+            fingerprint="backup_copy_failed",
+            detail={"filename": latest.filename, "error": result.detail[:300]},
+        )
+
     def _check_inbounds(self) -> None:
         state = RuntimeState.load()
         if not state.singbox_running:
@@ -554,6 +595,35 @@ class Worker:
                     )
                 else:
                     resolve_alert(expiring_fingerprint)
+
+    def _check_user_expiry(self) -> None:
+        from datetime import timedelta
+
+        from ostium.operations.models import Alert
+        from ostium.proxy.models import ProxyUser
+
+        now = timezone.now()
+        window = now + timedelta(days=7)
+        users = list(
+            ProxyUser.objects.filter(enabled=True, expires_at__gt=now, expires_at__lte=window).order_by("name")
+        )
+        keep: set[str] = set()
+        for user in users:
+            if user.expires_at is None:
+                continue
+            seconds = (user.expires_at - now).total_seconds()
+            days = max(0, int((seconds + 86399) // 86400))
+            fingerprint = f"user_expiring:{user.pk}"
+            keep.add(fingerprint)
+            raise_alert(
+                code="user_expiring",
+                level="critical" if seconds <= 86400 else "warning",
+                message=f"{user.name} expires in {days} day(s).",
+                fingerprint=fingerprint,
+                detail={"user": user.name, "days": days},
+            )
+        for alert in Alert.objects.filter(code="user_expiring", resolved_at__isnull=True).exclude(fingerprint__in=keep):
+            resolve_alert(alert.fingerprint)
 
     def _check_disk(self) -> None:
         free = disk_free_bytes()

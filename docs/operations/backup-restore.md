@@ -211,6 +211,7 @@ OSTIUM_BACKUP_COPY_COMMAND=rclone copy {file} remote:ostium-backups --immutable
 - 命令超时 300 秒；只在自动备份创建且验证通过后执行；
 - 成功写 `backup.copied`，失败写 `backup.copy_failed`；
 - 连续失败触发 `backup_copy_failed` 告警；本地备份不会被删除；
+- 复制失败后 worker 每 30 分钟自动重试，成功后自动解除告警；
 - rclone/S3 凭据放在独立的 rclone 配置或系统凭据管理中，不要写入 Ostium
   设置、数据库或备份文件。
 
