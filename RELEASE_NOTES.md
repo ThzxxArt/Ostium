@@ -25,6 +25,20 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.21, revision 39/39
+migration proxy.0003_inboundtrafficdaily: OK
+pre-upgrade backup created automatically
+local VLESS smoke request: HTTP 204
+today traffic rows: vless / trojan / hysteria2 / shadowsocks
+GET /api/v1/stats/inbounds: 4 rows
+Prometheus: 8 inbound traffic series
+```
+
 ## Install
 
 ```bash

@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.21/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.21` / `:latest`
+- GHCR digest：`sha256:95bf2e66aa03cf14f5ba0212810ec7466a51539663599549ac51318ccf577f8f`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.21
 - tag：`v0.2.21`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`proxy.0003_inboundtrafficdaily` 已应用；
+  本地 VLESS 测试产生 4 条线路流量行，API 与 Prometheus 均可读
 
 本版增加按线路每日流量统计、线路页今日/30 天流量、统计 API 和
 `ostium_inbound_traffic_bytes` 指标。
