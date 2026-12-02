@@ -11,8 +11,13 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.18/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.18` / `:latest`
+- GHCR digest：`sha256:cb2bcf18b115db93ceaa48608389707d0d175fb6ff5fb42e446a7989d42de68b`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.18
 - tag：`v0.2.18`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`backup copy` 实测成功且 SHA256 一致；
+  doctor 的 Automatic backups / Backup verification 通过，Offsite copy 按预期
+  提示未配置
 
 本版增加异地复制钩子：`OSTIUM_BACKUP_COPY_COMMAND`、`ostium backup copy`、
 `backup.copied`/`backup.copy_failed` 审计、`backup_copy_failed` 告警，以及

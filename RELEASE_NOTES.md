@@ -39,6 +39,20 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.18, revision 36/36
+pre-upgrade backup created automatically
+backup copy smoke test: PASS
+source and copied archive SHA256: identical
+audit: backup.copied
+doctor: Automatic backups / Backup verification PASS
+doctor: Offsite copy WARN (copy command not configured in production)
+```
+
 ## Install
 
 ```bash
