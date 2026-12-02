@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.26/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.26` / `:latest`
+- GHCR digest：`sha256:b3f9b6b7123ac33ca46688e5c4b5ee1a0e084c26f78343586a3674ac354f1447`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.26
 - tag：`v0.2.26`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，CLI/API 导入 dry-run 均显示 updated=1，
+  订阅默认 `private, no-store`（revalidate 未启用）
 
 本版增加用户导入更新模式、API 用户导入，以及可选订阅 revalidate 缓存 +
 ETag/304。

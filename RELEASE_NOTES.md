@@ -33,6 +33,17 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.26, revision 44/44
+CLI import --update --dry-run: updated 1
+API import dry-run: updated 1
+subscription default header: private, no-store
+```
+
 ## Install
 
 ```bash
