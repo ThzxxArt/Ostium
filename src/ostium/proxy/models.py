@@ -454,6 +454,26 @@ class TrafficDaily(models.Model):
         return self.uplink + self.downlink
 
 
+class InboundTrafficDaily(models.Model):
+    kind = models.CharField(max_length=20, choices=Inbound.Kind.choices, db_index=True)
+    day = models.DateField(default=date.today, db_index=True)
+    uplink = models.BigIntegerField(default=0)
+    downlink = models.BigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["kind", "day"], name="unique_inbound_kind_day")]
+        ordering = ("-day",)
+        verbose_name = _("daily inbound traffic")
+        verbose_name_plural = _("daily inbound traffic")
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.day}"
+
+    @property
+    def total(self) -> int:
+        return self.uplink + self.downlink
+
+
 class StatsEpoch(models.Model):
     user = models.ForeignKey(ProxyUser, on_delete=models.CASCADE, related_name="stats_epochs")
     epoch = models.UUIDField(default=uuid.uuid4, editable=False)
@@ -475,6 +495,7 @@ class StatsEpoch(models.Model):
 
 __all__ = [
     "Inbound",
+    "InboundTrafficDaily",
     "ProxyUser",
     "StatsEpoch",
     "TrafficDaily",

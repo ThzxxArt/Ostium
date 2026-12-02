@@ -54,6 +54,12 @@ CERTIFICATE_EXPIRY = Gauge(
     registry=REGISTRY,
 )
 USERS_EXPIRING_7D = Gauge("ostium_users_expiring_7d", "Enabled users expiring within seven days", registry=REGISTRY)
+INBOUND_TRAFFIC = Gauge(
+    "ostium_inbound_traffic_bytes",
+    "Traffic today by inbound kind and direction",
+    ["kind", "direction"],
+    registry=REGISTRY,
+)
 
 
 @require_GET
@@ -94,7 +100,7 @@ def readyz(request: HttpRequest) -> JsonResponse:
 @never_cache
 def metrics(request: HttpRequest) -> HttpResponse:
     from ostium.certificates.models import Certificate
-    from ostium.proxy.models import ProxyUser
+    from ostium.proxy.models import InboundTrafficDaily, ProxyUser
 
     state = RuntimeState.load()
     usage = read_usage()
@@ -135,6 +141,15 @@ def metrics(request: HttpRequest) -> HttpResponse:
             expires_at__lte=now + timedelta(days=7),
         ).count()
     )
+
+    INBOUND_TRAFFIC.clear()
+    for row in (
+        InboundTrafficDaily.objects.filter(day=timezone.localdate())
+        .values("kind")
+        .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
+    ):
+        INBOUND_TRAFFIC.labels(kind=row["kind"], direction="uplink").set(row["uplink"] or 0)
+        INBOUND_TRAFFIC.labels(kind=row["kind"], direction="downlink").set(row["downlink"] or 0)
     return HttpResponse(generate_latest(REGISTRY), content_type=CONTENT_TYPE_LATEST)
 
 

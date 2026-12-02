@@ -21,7 +21,7 @@ from ostium.engine.clash import ClashClient, ClashError
 from ostium.engine.runtime import read_usage
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import acknowledge_alert, record_audit
-from ostium.proxy.models import Inbound, ProxyUser, TrafficDaily
+from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
 from ostium.proxy.services import mark_dirty
 
 from .serializers import (
@@ -215,12 +215,19 @@ class StatsOverviewView(APIView):
         state = RuntimeState.load()
         usage = read_usage()
         today = TrafficDaily.objects.filter(day=timezone.localdate()).aggregate(up=Sum("uplink"), down=Sum("downlink"))
+        today_by_inbound = list(
+            InboundTrafficDaily.objects.filter(day=timezone.localdate())
+            .values("kind")
+            .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
+            .order_by("kind")
+        )
         return Response(
             {
                 "users_total": ProxyUser.objects.count(),
                 "users_active": ProxyUser.objects.filter(enabled=True).count(),
                 "users_online": sum(1 for item in usage.get("users", {}).values() if item.get("online")),
                 "today": {"uplink": today["up"] or 0, "downlink": today["down"] or 0},
+                "today_by_inbound": today_by_inbound,
                 "runtime": {
                     "desired_revision": state.desired_revision,
                     "applied_revision": state.applied_revision,
@@ -250,6 +257,26 @@ class StatsTrafficView(APIView):
             .values("day")
             .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
             .order_by("day")
+        )
+        return Response({"days": days, "series": list(rows)})
+
+
+class StatsInboundView(APIView):
+    @extend_schema(
+        parameters=[OpenApiParameter("days", int, default=30)],
+        responses=OpenApiTypes.OBJECT,
+    )
+    def get(self, request):
+        try:
+            days = min(365, max(1, int(request.query_params.get("days", 30))))
+        except ValueError:
+            days = 30
+        start = timezone.localdate() - timedelta(days=days - 1)
+        rows = (
+            InboundTrafficDaily.objects.filter(day__gte=start)
+            .values("day", "kind")
+            .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
+            .order_by("day", "kind")
         )
         return Response({"days": days, "series": list(rows)})
 

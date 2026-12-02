@@ -15,7 +15,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from ostium.proxy.models import ProxyUser, StatsEpoch, TrafficDaily
+from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, StatsEpoch, TrafficDaily
 
 from .proto.stats import SERVICE, QueryStatsRequest, QueryStatsResponse
 from .runtime import write_usage
@@ -23,13 +23,14 @@ from .runtime import write_usage
 logger = logging.getLogger("ostium.engine.stats")
 
 USER_STAT_RE = re.compile(r"^user>>>(?P<user>[^>]+)>>>traffic>>>(?P<direction>uplink|downlink)$")
+INBOUND_STAT_RE = re.compile(r"^inbound>>>(?P<tag>[^>]+)>>>traffic>>>(?P<direction>uplink|downlink)$")
 
 
 class StatsUnavailable(RuntimeError):
     pass
 
 
-def query_stats(address: str | None = None, *, timeout: float = 5.0) -> dict[str, tuple[int, int]]:
+def _query_values(address: str | None = None, *, timeout: float = 5.0) -> list[tuple[str, int]]:
     address = address or settings.OSTIUM_SINGBOX_STATS_ADDRESS
     channel = grpc.insecure_channel(address)
     try:
@@ -41,19 +42,39 @@ def query_stats(address: str | None = None, *, timeout: float = 5.0) -> dict[str
         request = QueryStatsRequest()
         request.pattern = ".*"
         response = call(request, timeout=timeout)
-        totals: dict[str, list[int]] = {}
-        for stat in response.stat:
-            match = USER_STAT_RE.match(stat.name)
-            if not match:
-                continue
-            key = match.group("user")
-            bucket = totals.setdefault(key, [0, 0])
-            bucket[0 if match.group("direction") == "uplink" else 1] += int(stat.value)
-        return {name: (values[0], values[1]) for name, values in totals.items()}
+        return [(stat.name, int(stat.value)) for stat in response.stat]
     except grpc.RpcError as exc:
         raise StatsUnavailable(str(exc)) from exc
     finally:
         channel.close()
+
+
+def query_stats(address: str | None = None, *, timeout: float = 5.0) -> dict[str, tuple[int, int]]:
+    totals: dict[str, list[int]] = {}
+    for name, value in _query_values(address, timeout=timeout):
+        match = USER_STAT_RE.match(name)
+        if not match:
+            continue
+        key = match.group("user")
+        bucket = totals.setdefault(key, [0, 0])
+        bucket[0 if match.group("direction") == "uplink" else 1] += value
+    return {name: (values[0], values[1]) for name, values in totals.items()}
+
+
+def query_inbound_stats(address: str | None = None, *, timeout: float = 5.0) -> dict[str, tuple[int, int]]:
+    totals: dict[str, list[int]] = {}
+    kinds = set(Inbound.Kind.values)
+    for name, value in _query_values(address, timeout=timeout):
+        match = INBOUND_STAT_RE.match(name)
+        if not match:
+            continue
+        tag = match.group("tag")
+        kind = tag.removesuffix("-in")
+        if kind not in kinds:
+            continue
+        bucket = totals.setdefault(kind, [0, 0])
+        bucket[0 if match.group("direction") == "uplink" else 1] += value
+    return {kind: (values[0], values[1]) for kind, values in totals.items()}
 
 
 @dataclass
@@ -61,6 +82,70 @@ class UserRate:
     uplink: float = 0.0
     downlink: float = 0.0
     last_activity: datetime | None = None
+
+
+@dataclass
+class InboundStatsSampler:
+    baseline: dict[str, tuple[int, int]] = field(default_factory=dict)
+    pending: dict[str, list[int]] = field(default_factory=dict)
+    initialized: bool = False
+    stats_ok: bool = False
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def sample(self) -> bool:
+        try:
+            totals = query_inbound_stats()
+        except StatsUnavailable:
+            self.stats_ok = False
+            return False
+        self.stats_ok = True
+        if not self.initialized:
+            self.baseline = dict(totals)
+            self.initialized = True
+            return True
+        for kind, current in totals.items():
+            previous = self.baseline.get(kind, (0, 0))
+            if current[0] < previous[0] or current[1] < previous[1]:
+                delta_up, delta_down = current
+            else:
+                delta_up = current[0] - previous[0]
+                delta_down = current[1] - previous[1]
+            self.baseline[kind] = current
+            if delta_up or delta_down:
+                bucket = self.pending.setdefault(kind, [0, 0])
+                bucket[0] += delta_up
+                bucket[1] += delta_down
+        return True
+
+    def flush(self) -> int:
+        with self._lock:
+            if not self.pending:
+                return 0
+            today = timezone.localdate()
+            flushed: list[tuple[str, int, int]] = []
+            with transaction.atomic():
+                for kind, (uplink, downlink) in list(self.pending.items()):
+                    if uplink + downlink <= 0:
+                        continue
+                    row, created = InboundTrafficDaily.objects.get_or_create(
+                        kind=kind,
+                        day=today,
+                        defaults={"uplink": uplink, "downlink": downlink},
+                    )
+                    if not created:
+                        InboundTrafficDaily.objects.filter(pk=row.pk).update(
+                            uplink=F("uplink") + uplink,
+                            downlink=F("downlink") + downlink,
+                        )
+                    flushed.append((kind, uplink, downlink))
+            for kind, uplink, downlink in flushed:
+                bucket = self.pending.get(kind)
+                if bucket is not None:
+                    bucket[0] = max(0, bucket[0] - uplink)
+                    bucket[1] = max(0, bucket[1] - downlink)
+                    if bucket[0] + bucket[1] <= 0:
+                        self.pending.pop(kind, None)
+            return len(flushed)
 
 
 @dataclass

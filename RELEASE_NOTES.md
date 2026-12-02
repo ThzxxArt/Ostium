@@ -1,47 +1,28 @@
-# Ostium Server 0.2.20 — Release Notes
+# Ostium Server 0.2.21 — Release Notes
 
-Ostium 0.2.20 focuses on management efficiency: API keys in the console, portable
-user inventories and safe bulk user operations.
+Ostium 0.2.21 adds per-line traffic visibility: daily accounting for each inbound,
+shown in the console, API and Prometheus.
 
 ## Added
 
-1. **Console API keys**
-   - create `read` / `write` scoped keys;
-   - the plaintext is shown once, never stored in audit/logs;
-   - revoke with one click;
-   - see prefix, expiry, last use and owner.
-2. **User export**
-   - console CSV/JSON download;
-   - `ostium user export --format csv|json --output ...`;
-   - excludes UUIDs, passwords and subscription tokens.
-3. **User import**
-   - `ostium user import users.csv|users.json`;
-   - `--dry-run` validates without writing;
-   - existing names are skipped; imported users receive fresh credentials.
-4. **Bulk user operations**
-   - `ostium user bulk --status ... --enable|--disable|--reset-usage|--delete`;
-   - `--dry-run` previews the matched users;
-   - deletion requires `--yes`.
+- **Per-inbound traffic accounting**
+  - samples `inbound>>>{tag}>>>traffic` from the sing-box stats API every 60s;
+  - stores daily uplink/downlink per protocol in `InboundTrafficDaily`;
+  - flushes pending counters on worker shutdown.
+- **Inbounds page**: today and 30-day traffic for VLESS, Hysteria2, Trojan and
+  Shadowsocks 2022.
+- **API**: `GET /api/v1/stats/inbounds?days=30`; `today_by_inbound` in
+  `GET /api/v1/stats/overview`.
+- **Prometheus**: `ostium_inbound_traffic_bytes{kind,direction}`.
+- **Migration**: `proxy.0003_inboundtrafficdaily`.
 
 ## Verification
 
 ```text
-533 passed, 3 skipped
-coverage 90.24%
+540 passed, 3 skipped
+coverage 90.19%
 UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
-```
-
-## Server verification
-
-The production instance was upgraded in place and verified:
-
-```text
-healthz / readyz: 200, version 0.2.20, revision 38/38
-pre-upgrade backup created automatically
-user export: 1 user, no token/password/uuid fields
-user import --dry-run: skipped existing 1, errors 0
-preflight: 22 PASS, 1 WARN, 0 FAIL
 ```
 
 ## Install
@@ -52,21 +33,21 @@ curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
 ```
 
 ```bash
-pip install ostium-ctl==0.2.20
-docker pull ghcr.io/thzxxart/ostium-server:0.2.20
+pip install ostium-ctl==0.2.21
+docker pull ghcr.io/thzxxart/ostium-server:0.2.21
 ```
 
 ## Upgrade
 
-0.2.0–0.2.19 can upgrade in place:
+0.2.0–0.2.20 can upgrade in place; the upgrade runs the new proxy migration:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
-  | sudo bash -s -- upgrade --version 0.2.20
+  | sudo bash -s -- upgrade --version 0.2.21
 ```
 
 ## Published channels
 
-- PyPI: https://pypi.org/project/ostium-ctl/0.2.20/
-- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.20` and `:latest`
-- GitHub Release: `v0.2.20`
+- PyPI: https://pypi.org/project/ostium-ctl/0.2.21/
+- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.21` and `:latest`
+- GitHub Release: `v0.2.21`

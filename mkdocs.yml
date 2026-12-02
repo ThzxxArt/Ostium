@@ -64,6 +64,7 @@ nav:
       - 端口: reference/ports.md
       - PyPI 包说明: pypi-readme.md
   - 质量:
+      - 0.2.21 线路流量洞察: review/0.2.21-inbound-traffic.md
       - 0.2.20 管理面效率: review/0.2.20-admin-efficiency.md
       - 0.2.19 五项核心运维迭代: review/0.2.19-five-features.md
       - 0.2.18 异地备份复制: review/0.2.18-offsite-copy.md

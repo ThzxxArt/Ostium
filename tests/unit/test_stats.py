@@ -8,8 +8,8 @@ import pytest
 from django.utils import timezone
 
 from ostium.engine import stats as stats_module
-from ostium.engine.stats import StatsSampler, query_stats
-from ostium.proxy.models import ProxyUser, StatsEpoch, TrafficDaily
+from ostium.engine.stats import InboundStatsSampler, StatsSampler, query_inbound_stats, query_stats
+from ostium.proxy.models import InboundTrafficDaily, ProxyUser, StatsEpoch, TrafficDaily
 from ostium.proxy.services import enforce_limits
 
 
@@ -44,6 +44,52 @@ def test_query_stats_parses(monkeypatch):
 
     monkeypatch.setattr(stats_module.grpc, "insecure_channel", lambda address: FakeChannel())
     assert query_stats() == {"alice": (10, 20)}
+
+
+def test_query_inbound_stats_parses(monkeypatch):
+    monkeypatch.setattr(
+        stats_module,
+        "_query_values",
+        lambda *args, **kwargs: [
+            ("inbound>>>vless-in>>>traffic>>>uplink", 5),
+            ("inbound>>>vless-in>>>traffic>>>downlink", 7),
+            ("inbound>>>trojan-in>>>traffic>>>uplink", 9),
+            ("inbound>>>unknown-in>>>traffic>>>uplink", 100),
+            ("user>>>alice>>>traffic>>>uplink", 11),
+        ],
+    )
+    assert query_inbound_stats() == {"vless": (5, 7), "trojan": (9, 0)}
+
+
+@pytest.mark.django_db
+def test_inbound_sampler_delta_and_flush(monkeypatch):
+    values = iter(
+        [
+            {"vless": (100, 200)},
+            {"vless": (130, 260)},
+        ]
+    )
+    monkeypatch.setattr(stats_module, "query_inbound_stats", lambda: next(values))
+    sampler = InboundStatsSampler()
+    assert sampler.sample() is True
+    assert sampler.pending == {}
+    assert sampler.sample() is True
+    assert sampler.pending["vless"] == [30, 60]
+    assert sampler.flush() == 1
+    row = InboundTrafficDaily.objects.get(kind="vless", day=date.today())
+    assert row.uplink == 30
+    assert row.downlink == 60
+
+
+@pytest.mark.django_db
+def test_inbound_sampler_handles_unavailable(monkeypatch):
+    def fail():
+        raise stats_module.StatsUnavailable("down")
+
+    monkeypatch.setattr(stats_module, "query_inbound_stats", fail)
+    sampler = InboundStatsSampler()
+    assert sampler.sample() is False
+    assert sampler.stats_ok is False
 
 
 @pytest.mark.django_db

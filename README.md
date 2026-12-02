@@ -117,7 +117,7 @@
 - **总览**：Server Pulse Hero、实时速率、今日流量、在线用户、健康堆叠、告警时间线。
 - **用户**：搜索、状态筛选、配额环、到期、最后在线、协议徽标、批量操作（Django Admin）。
 - **用户详情**：配额/到期编辑、凭据轮换、订阅 4 格式卡片、二维码、30 天流量、审计。
-- **线路**：四张协议卡，启停、端口、证书、Reality 密钥、应用状态。
+- **线路**：四张协议卡，启停、端口、证书、Reality 密钥、应用状态、今日/30 天流量。
 - **订阅**：所有用户 token 打码展示；显示/轮换写入审计。
 - **连接**：Clash API 实时会话，可关闭单条或全部。
 - **证书**：到期环、来源、分配线路、certbot 提示。
@@ -378,7 +378,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.20`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.21`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -579,7 +579,7 @@ curl -fsS http://127.0.0.1:8000/readyz      # DB + worker + sing-box
 curl -fsS http://127.0.0.1:8000/metrics     # Prometheus
 ```
 
-指标：`ostium_worker_alive`、`ostium_singbox_running`、`ostium_active_users`、`ostium_online_users`、`ostium_unacknowledged_alerts`、`ostium_disk_free_bytes`，以及备份、入口、证书和即将到期用户指标。
+指标：`ostium_worker_alive`、`ostium_singbox_running`、`ostium_active_users`、`ostium_online_users`、`ostium_unacknowledged_alerts`、`ostium_disk_free_bytes`，以及备份、入口、证书、即将到期用户和按线路流量指标。
 
 ### 备份
 
@@ -748,6 +748,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.20 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.21 · Made for the quiet corner of the internet.</sub>
 
 </div>

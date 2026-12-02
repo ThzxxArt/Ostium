@@ -122,6 +122,14 @@
                                 <div class="meta-value">{{ record.certificate.domain|default:"未分配" }}</div>
                             </div>
                         {% endif %}
+                        <div class="meta-chip">
+                            <div class="meta-label">今日流量</div>
+                            <div class="meta-value">{{ record.traffic_today.total|bytes }}</div>
+                        </div>
+                        <div class="meta-chip">
+                            <div class="meta-label">30 天流量</div>
+                            <div class="meta-value">{{ record.traffic_month.total|bytes }}</div>
+                        </div>
                     </div>
                     {% if record.validation_errors %}
                         <div class="alert-banner alert-banner--warning">

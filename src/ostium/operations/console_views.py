@@ -60,7 +60,7 @@ from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import record_audit
 from ostium.operations.user_data import render_user_export
 from ostium.proxy.health import check_inbounds, pick_random_port, pick_reality_target
-from ostium.proxy.models import Inbound, ProxyUser, TrafficDaily
+from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
 from ostium.proxy.services import mark_dirty
 from ostium.subscriptions.checks import check_subscription
 from ostium.subscriptions.endpoints import build_endpoints
@@ -481,6 +481,26 @@ def inbounds(request):
             messages.success(request, f"{record.short_label} 已保存，配置将在数秒内应用。")
             return redirect("console:inbounds")
         forms[kind] = form
+
+    today = timezone.localdate()
+    month_start = today - timedelta(days=29)
+
+    def traffic_map(queryset):
+        return {
+            row["kind"]: {
+                "uplink": row["uplink"] or 0,
+                "downlink": row["downlink"] or 0,
+                "total": (row["uplink"] or 0) + (row["downlink"] or 0),
+            }
+            for row in queryset.values("kind").annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
+        }
+
+    today_traffic = traffic_map(InboundTrafficDaily.objects.filter(day=today))
+    month_traffic = traffic_map(InboundTrafficDaily.objects.filter(day__gte=month_start))
+    for record in records:
+        record.traffic_today = today_traffic.get(record.kind, {"uplink": 0, "downlink": 0, "total": 0})
+        record.traffic_month = month_traffic.get(record.kind, {"uplink": 0, "downlink": 0, "total": 0})
+
     return render(
         request,
         "console/inbounds.html",

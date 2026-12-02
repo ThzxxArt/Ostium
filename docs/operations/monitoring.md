@@ -32,6 +32,7 @@ ostium_entrypoint_configured
 ostium_entrypoint_ok
 ostium_certificate_expires_seconds{domain="..."}
 ostium_users_expiring_7d
+ostium_inbound_traffic_bytes{kind="...",direction="..."}
 ```
 
 示例抓取配置：

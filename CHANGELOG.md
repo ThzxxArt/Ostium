@@ -3,6 +3,21 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.21 — 2026-12-02
+
+### Added
+
+- Per-inbound daily traffic accounting (`InboundTrafficDaily`) sampled from the
+  sing-box V2Ray API every 60 seconds.
+- Inbounds page shows today and 30-day traffic for each protocol.
+- `GET /api/v1/stats/inbounds?days=30` and `today_by_inbound` in the overview.
+- Prometheus gauge `ostium_inbound_traffic_bytes{kind,direction}`.
+- Database migration `proxy.0003_inboundtrafficdaily`.
+
+### Changed
+
+- Worker shutdown flushes pending inbound traffic together with user traffic.
+
 ## 0.2.20 — 2026-12-02
 
 ### Added

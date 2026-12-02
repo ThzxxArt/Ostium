@@ -25,7 +25,7 @@ from ostium.redaction import redact
 
 from .config import ConfigError, check_config, generate_config, write_config
 from .runtime import tail_file
-from .stats import StatsSampler
+from .stats import InboundStatsSampler, StatsSampler
 from .supervisor import Supervisor, SupervisorError, disk_free_bytes, terminate_orphans, verify_binary
 
 logger = logging.getLogger("ostium.engine.worker")
@@ -36,6 +36,7 @@ class Worker:
         self.stop_event = threading.Event()
         self.supervisor = Supervisor()
         self.sampler = StatsSampler()
+        self.inbound_sampler = InboundStatsSampler()
         self._lock_handle = None
         self.backoff_attempt = 0
         self.next_retry_at: float | None = None
@@ -101,6 +102,7 @@ class Worker:
         last_limits = 0.0
         last_watchdog = 0.0
         last_maintenance = 0.0
+        last_inbound_sample = 0.0
 
         while not self.stop_event.wait(0.25):
             now_mono = time.monotonic()
@@ -130,6 +132,11 @@ class Worker:
             if now_mono - last_flush >= 60:
                 self.sampler.flush()
                 last_flush = now_mono
+
+            if now_mono - last_inbound_sample >= 60:
+                if self.inbound_sampler.sample():
+                    self.inbound_sampler.flush()
+                last_inbound_sample = now_mono
 
             if now_mono - last_limits >= 30:
                 from ostium.proxy.services import enforce_limits
@@ -163,6 +170,12 @@ class Worker:
             self.sampler.flush()
         except Exception:
             logger.exception("final stats flush failed")
+        try:
+            if self.inbound_sampler.initialized:
+                self.inbound_sampler.sample()
+            self.inbound_sampler.flush()
+        except Exception:
+            logger.exception("final inbound stats flush failed")
         try:
             self.supervisor.stop()
         finally:
