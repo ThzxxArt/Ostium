@@ -40,6 +40,19 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.17, revision 35/35
+pre-upgrade backup created automatically
+worker scheduled backup.verified for the latest automatic backup
+ostium backup verify: PASS
+doctor: Automatic backups / Backup verification PASS
+alerts: none
+```
+
 ## Install
 
 ```bash

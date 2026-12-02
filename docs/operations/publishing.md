@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.17/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.17` / `:latest`
+- GHCR digest：`sha256:73408768a135cc39e29edc2bb75955eb42d65d4ac2e0ac7fc6e979a46f437511`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.17
 - tag：`v0.2.17`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，worker 已自动复验最新自动备份，
+  `ostium backup verify`、doctor 的备份检查全部通过
 
 本版增加备份可靠性：自动备份创建后立即验证、24 小时内定期复验、备份过期/
 缺失/不可读告警、`ostium backup verify` CLI，以及系统页和 doctor 的验证状态。
