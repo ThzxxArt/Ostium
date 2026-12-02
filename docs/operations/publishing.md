@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.20/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.20` / `:latest`
+- GHCR digest：`sha256:4a8d6c313755297651c45c0ce58fb4fcc611116cff90b2ca629ab7122c9981b7`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.20
 - tag：`v0.2.20`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，用户 JSON 导出 1 人、无 token/password/uuid，
+  `user import --dry-run` 正确跳过已有用户，preflight 22 PASS / 1 WARN / 0 FAIL
 
 本版增加管理面效率功能：控制台 API 密钥管理、用户 CSV/JSON 导入导出、
 按状态批量启用/停用/重置/删除用户。

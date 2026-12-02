@@ -32,6 +32,18 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.20, revision 38/38
+pre-upgrade backup created automatically
+user export: 1 user, no token/password/uuid fields
+user import --dry-run: skipped existing 1, errors 0
+preflight: 22 PASS, 1 WARN, 0 FAIL
+```
+
 ## Install
 
 ```bash
