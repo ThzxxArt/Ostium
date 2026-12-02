@@ -80,6 +80,9 @@ backup.failed           自动备份或恢复前快照失败
 webhook.sent            Webhook 告警发送成功
 webhook.failed          Webhook 告警发送失败
 webhook.tested          设置页测试 Webhook 已执行
+email.sent              邮件告警发送成功
+email.failed            邮件告警发送失败
+email.tested            设置页测试邮件已执行
 certificate.renewed     cert renew 已执行
 ```
 
@@ -116,6 +119,23 @@ UUID 或证书私钥。
 | `dns_fallback` | DoH 失败回退 UDP |
 
 告警在控制台总览与「系统」页展示；可在 API/Admin 确认。
+
+## 邮件告警
+
+Django 邮件后端通过环境变量配置：
+
+```bash
+OSTIUM_EMAIL_URL=smtp://user:password@smtp.example.com:587/?tls=True
+OSTIUM_EMAIL_FROM=ostium@example.com
+```
+
+控制台「设置 → 通知」：
+
+- 启用 `email_enabled`；
+- 填写逗号分隔的 `alert_email_to`；
+- 「测试邮件」按钮使用已保存配置发送一次。
+
+发送成功/失败写 `email.sent` / `email.failed`；测试写 `email.tested`。
 
 ## Webhook
 

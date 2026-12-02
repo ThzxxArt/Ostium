@@ -64,6 +64,7 @@ nav:
       - 端口: reference/ports.md
       - PyPI 包说明: pypi-readme.md
   - 质量:
+      - 0.2.27 邮件告警与备份校验: review/0.2.27-email-and-backup-fixture.md
       - 0.2.26 导入更新与订阅缓存: review/0.2.26-import-update-sub-cache.md
       - 0.2.25 告警可测试性与证书续期: review/0.2.25-webhook-cert-renew.md
       - 0.2.24 控制台与 API 操作闭环: review/0.2.24-console-api-parity.md

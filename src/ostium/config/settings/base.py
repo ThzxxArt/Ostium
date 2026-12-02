@@ -247,8 +247,8 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Ostium Server API",
-    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.26.",
-    "VERSION": "0.2.26",
+    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.27.",
+    "VERSION": "0.2.27",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
@@ -319,6 +319,8 @@ CONSTANCE_CONFIG = {
     "auto_backup_keep": (7, "Number of automatic backups to retain.", int),
     "webhook_url": ("", "Optional HTTPS webhook for alerts.", str),
     "webhook_secret": ("", "HMAC-SHA256 secret used to sign webhook payloads.", str),
+    "email_enabled": (False, "Send alert emails through OSTIUM_EMAIL_URL.", bool),
+    "alert_email_to": ("", "Comma-separated alert email recipients.", str),
     "maintenance_mode": (False, "Pause configuration application and show a maintenance banner.", bool),
 }
 CONSTANCE_CONFIG_FIELDSETS = {
@@ -331,7 +333,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
     ),
     "Network": ("server_dns_mode", "server_dns_doh_url", "block_private_egress", "log_level"),
     "Security": ("maintenance_mode",),
-    "Notifications": ("webhook_url", "webhook_secret"),
+    "Notifications": ("webhook_url", "webhook_secret", "email_enabled", "alert_email_to"),
     "Maintenance": (
         "traffic_retention_days",
         "audit_retention_days",

@@ -28,6 +28,8 @@
 | `auto_backup_keep` | int | 7 | 保留份数 |
 | `webhook_url` | str | 空 | 告警 webhook |
 | `webhook_secret` | str | 空 | HMAC |
+| `email_enabled` | bool | false | 邮件告警 |
+| `alert_email_to` | str | 空 | 逗号分隔收件人 |
 | `maintenance_mode` | bool | false | 暂停应用 |
 
 ## 安全相关 Django 设置

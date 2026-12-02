@@ -113,6 +113,36 @@ def test_verify_backup_file_checksum_mismatch(tmp_path):
 
 
 @pytest.mark.django_db
+def test_verify_backup_file_rejects_non_list_fixture(tmp_path):
+    path = tmp_path / "non-list-fixture.ostb"
+    database = b'{"model": "proxy.proxyuser"}'
+    payload = _archive(
+        [
+            ("manifest.json", _manifest(database)),
+            ("database.json", database),
+        ]
+    )
+    path.write_bytes(_encrypted(payload, "a-long-backup-password"))
+    with pytest.raises(BackupError, match="JSON list"):
+        verify_backup_file(path, password="a-long-backup-password")
+
+
+@pytest.mark.django_db
+def test_verify_backup_file_rejects_invalid_fixture(tmp_path):
+    path = tmp_path / "invalid-fixture.ostb"
+    database = b'[{"model": "not.a.real.model", "fields": {}}]'
+    payload = _archive(
+        [
+            ("manifest.json", _manifest(database)),
+            ("database.json", database),
+        ]
+    )
+    path.write_bytes(_encrypted(payload, "a-long-backup-password"))
+    with pytest.raises(BackupError, match="valid Django fixture"):
+        verify_backup_file(path, password="a-long-backup-password")
+
+
+@pytest.mark.django_db
 def test_verify_backup_file_rejects_path_traversal(tmp_path):
     path = tmp_path / "traversal.ostb"
     database = b"[]"

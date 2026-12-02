@@ -140,28 +140,38 @@ def notify_alert(alert, *, background: bool = True) -> None:
 
         url = (config.webhook_url or "").strip()
         secret = (config.webhook_secret or "").strip()
+        email_ready = bool(config.email_enabled and (config.alert_email_to or "").strip())
     except Exception:
         return
-    if not url or not secret:
+    webhook_ready = bool(url and secret)
+    if not webhook_ready and not email_ready:
         return
     payload = alert_payload(alert)
 
     def run() -> None:
-        delivered = False
-        try:
-            delivered = deliver_webhook(url, secret, payload)
-        except Exception:
-            logger.exception("webhook delivery failed")
-        try:
-            from .services import record_audit
+        if webhook_ready:
+            delivered = False
+            try:
+                delivered = deliver_webhook(url, secret, payload)
+            except Exception:
+                logger.exception("webhook delivery failed")
+            try:
+                from .services import record_audit
 
-            record_audit(
-                action="webhook.sent" if delivered else "webhook.failed",
-                target=alert.code,
-                detail={"fingerprint": alert.fingerprint, "level": alert.level},
-            )
-        except Exception:
-            logger.exception("webhook audit failed")
+                record_audit(
+                    action="webhook.sent" if delivered else "webhook.failed",
+                    target=alert.code,
+                    detail={"fingerprint": alert.fingerprint, "level": alert.level},
+                )
+            except Exception:
+                logger.exception("webhook audit failed")
+        if email_ready:
+            from .email_alerts import send_alert_email
+
+            try:
+                send_alert_email(alert)
+            except Exception:
+                logger.exception("email alert failed")
 
     if background:
         threading.Thread(target=run, name="ostium-webhook", daemon=True).start()

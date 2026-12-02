@@ -113,6 +113,17 @@ def coerce_setting(key: str, value):
         text = _public_host(text)
     elif key == "webhook_secret" and len(text) > 256:
         raise SettingValidationError("webhook_secret must be at most 256 characters.")
+    elif key == "alert_email_to":
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.core.validators import validate_email
+
+        recipients = [item.strip() for item in text.split(",") if item.strip()]
+        try:
+            for recipient in recipients:
+                validate_email(recipient)
+        except DjangoValidationError as exc:
+            raise SettingValidationError("alert_email_to contains an invalid email address.") from exc
+        text = ", ".join(recipients)
     return text
 
 

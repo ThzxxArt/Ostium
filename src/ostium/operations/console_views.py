@@ -1014,6 +1014,19 @@ def settings_view(request):
                 detail={"delivered": delivered},
             )
         return redirect(reverse("console:settings") + "#notifications")
+    elif request.method == "POST" and request.POST.get("action") == "test_email":
+        from ostium.operations.email_alerts import EmailError, send_test_email
+
+        try:
+            delivered = send_test_email()
+        except EmailError as exc:
+            messages.warning(request, str(exc))
+        else:
+            if delivered:
+                messages.success(request, "测试邮件已发送。")
+            else:
+                messages.error(request, "测试邮件发送失败，请检查 OSTIUM_EMAIL_URL。")
+        return redirect(reverse("console:settings") + "#notifications")
     elif request.method == "POST" and request.POST.get("action") == "clear_backup_password":
         if backup_source == "env":
             messages.error(request, "自动备份密码由 OSTIUM_BACKUP_PASSWORD 环境变量管理，页面不能清除。")

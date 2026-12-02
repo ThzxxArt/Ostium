@@ -102,12 +102,17 @@
                         {% endwith %}
                     {% endfor %}
                     <div class="full form-actions" style="margin-top:0">
-                        <span class="helptext">使用已保存的 URL 与密钥发送一次测试请求。</span>
+                        <span class="helptext">使用已保存的配置发送测试通知。</span>
                         <button class="btn btn--sm"
                                 type="submit"
                                 name="action"
                                 value="test_webhook"
-                                formnovalidate>{% icon "bell" %} 发送测试 Webhook</button>
+                                formnovalidate>{% icon "bell" %} 测试 Webhook</button>
+                        <button class="btn btn--sm"
+                                type="submit"
+                                name="action"
+                                value="test_email"
+                                formnovalidate>{% icon "inbox" %} 测试邮件</button>
                     </div>
                 </div>
             </section>

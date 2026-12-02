@@ -232,6 +232,24 @@ def backup_file_path(filename: str) -> Path:
     return paths.backups_dir() / name
 
 
+def _validate_database_fixture(path: Path) -> None:
+    """Ensure database.json is a loadable Django fixture without saving it."""
+
+    from django.core import serializers
+
+    try:
+        text = path.read_text(encoding="utf-8")
+        payload = json.loads(text)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BackupError("Database dump is not valid JSON.") from exc
+    if not isinstance(payload, list):
+        raise BackupError("Database dump is not a JSON list.")
+    try:
+        list(serializers.deserialize("json", text))
+    except Exception as exc:
+        raise BackupError("Database dump is not a valid Django fixture.") from exc
+
+
 def verify_backup_file(source: Path, *, password: str) -> dict:
     """Decrypt and validate a backup without touching live state.
 
@@ -272,6 +290,7 @@ def verify_backup_file(source: Path, *, password: str) -> dict:
         digest = hashlib.sha256(database_path.read_bytes()).hexdigest()
         if digest != manifest.get("database_sha256"):
             raise BackupError("Database checksum does not match the manifest.")
+        _validate_database_fixture(database_path)
 
         certs = 0
         cert_root = staging / "certs"

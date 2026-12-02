@@ -74,6 +74,7 @@ worker 会写入 `backup.failed` 审计并触发 `backup_failed` 告警。
    - manifest 的产品与格式；
    - `database.json` 是否存在；
    - 数据库 SHA256 是否与 manifest 一致；
+   - `database.json` 是否为合法 JSON 列表，并能被 Django serializer 解析为 fixture；
    - 证书文件数量；
    - 是否包含 `runtime/config.json`；
 3. 验证不会修改数据库、证书或运行配置。
