@@ -30,6 +30,20 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.22, revision 40/40
+certbot.timer: active
+Caddy certificate: 76 days remaining
+line certificates: 1 total, 0 expiring, 0 expired
+doctor: Certbot timer PASS
+metrics: backup copy configured 0, copy ok 0
+user export --status active: 1 user
+```
+
 ## Install
 
 ```bash

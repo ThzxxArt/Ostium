@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.22/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.22` / `:latest`
+- GHCR digest：`sha256:68d578ff540df413aedb0e762654c44feb9573f5c87dff1019e53031c327076b`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.22
 - tag：`v0.2.22`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`cert status` 显示 certbot.timer active、
+  Caddy 证书 76 天；doctor 的 Certbot timer PASS；复制指标修复为 0/0
 
 本版增加证书续期状态、`certbot.timer` 检查、Caddy 入口证书告警，修复
 备份复制指标语义和用户导出筛选。
