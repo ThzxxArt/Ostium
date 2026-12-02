@@ -20,6 +20,14 @@
 | Gunicorn 访问日志 | 不记录请求路径，避免订阅 token 落入 journald |
 | Admin CSP | 仅 `/admin/` 允许 Alpine 所需的 `unsafe-eval`；Aurora 控制台保持严格 CSP |
 
+### API 密钥
+
+- 控制台「高级 → API 密钥」可签发 `read` / `write` key；
+- 明文只在创建时显示一次，刷新后无法恢复；
+- 撤销后使用该 key 的自动化立即失败；
+- 创建/撤销写入审计，不记录 key 明文；
+- `read` 只能 GET，`write` 才能创建/修改/删除。
+
 ### 公网暴露清单
 
 - [ ] Caddy/反向代理启用 TLS。

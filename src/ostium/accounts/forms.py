@@ -6,6 +6,8 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.utils.translation import gettext_lazy as _
 
+from .models import ApiKey
+
 
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
@@ -54,3 +56,27 @@ class DisableOTPForm(forms.Form):
 
 class StyledPasswordChangeForm(PasswordChangeForm):
     pass
+
+
+class ApiKeyForm(forms.Form):
+    name = forms.CharField(label="名称", max_length=100, help_text="用于识别调用方，例如 ci 或 monitoring。")
+    scope = forms.ChoiceField(
+        label="权限",
+        choices=ApiKey.Scope.choices,
+        initial=ApiKey.Scope.READ,
+        help_text="read 只能 GET；write 可以创建、修改和删除。",
+    )
+    expires_days = forms.IntegerField(
+        label="有效期（天）",
+        min_value=0,
+        max_value=3650,
+        initial=0,
+        required=False,
+        help_text="0 表示永不过期。",
+    )
+
+    def clean_expires_days(self) -> int:
+        return int(self.cleaned_data.get("expires_days") or 0)
+
+    def clean_name(self) -> str:
+        return self.cleaned_data["name"].strip()

@@ -166,6 +166,7 @@ def test_all_console_pages_no_overflow_and_axe(page, live_server, browser_user):
         ("jobs", "/jobs/"),
         ("settings", "/settings/"),
         ("audit", "/audit/"),
+        ("api-keys", "/api-keys/"),
         ("backup-detail", f"/system/backups/{backup.pk}/"),
     ]
     errors = []

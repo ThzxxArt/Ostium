@@ -3,6 +3,25 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.20 — 2026-12-02
+
+### Added
+
+- Console API-key management: create scoped read/write keys, show the secret
+  once, revoke, and inspect last use.
+- User inventory export as CSV or JSON from the console and
+  `ostium user export`.
+- `ostium user import` for CSV/JSON exports with `--dry-run`; imported users get
+  fresh credentials and existing names are skipped.
+- `ostium user bulk` for enabling, disabling, resetting usage or deleting users
+  by status, with `--dry-run` and `--yes` protection for deletion.
+
+### Security
+
+- User exports exclude UUIDs, passwords and subscription tokens.
+- API-key plaintext is never written to audit details or logs.
+- Bulk deletion requires `--yes`.
+
 ## 0.2.19 — 2026-12-02
 
 ### Added

@@ -1,0 +1,119 @@
+{% extends "console/base.html" %}
+{% load ostium_ui %}
+{% block title %}API 密钥{% endblock %}
+{% block breadcrumb %}高级 / API 密钥{% endblock %}
+{% block page_header %}
+    <div class="page-head">
+        <div>
+            <div class="page-eyebrow">{% icon "key" "w-3.5 h-3.5" %} Automation</div>
+            <h1 class="page-title">API 密钥</h1>
+            <p class="page-desc">为 CI、监控和自动化脚本签发 scoped API key。密钥只在创建时显示一次。</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="{% url 'docs' %}" target="_blank" rel="noopener">{% icon "terminal" %} API 文档</a>
+        </div>
+    </div>
+{% endblock %}
+{% block content %}
+    {% if created_key %}
+        <div class="alert-banner alert-banner--success mb-0"
+             style="margin-bottom:18px">
+            {% icon "check" %}
+            <div style="flex:1;min-width:0">
+                <strong>密钥已创建。现在复制并保存，刷新后不会再显示。</strong>
+                <div class="copy-field copy-field--wrap mt-2">
+                    <code>{{ created_key }}</code>
+                    <button type="button"
+                            class="copy-btn copy-btn--text"
+                            data-copy="{{ created_key }}"
+                            aria-label="复制 API 密钥">{% icon "copy" %} 复制</button>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    <div class="grid grid--12">
+        <section class="panel span-5">
+            <div class="panel-head"><div class="panel-title">{% icon "plus" %} 创建密钥</div></div>
+            <form method="post" class="panel-body">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                {% if form.non_field_errors %}<div class="alert-banner alert-banner--danger">{{ form.non_field_errors }}</div>{% endif %}
+                {% for field in form %}
+                    <div class="field {% if not forloop.last %}mb-0{% endif %}"
+                         style="margin-bottom:14px">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {{ field.errors }}
+                        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+                    </div>
+                {% endfor %}
+                <div class="form-actions">
+                    <button class="btn btn--primary" type="submit">{% icon "key" %} 创建 API 密钥</button>
+                </div>
+            </form>
+        </section>
+        <section class="panel span-7">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "list" %} 已有密钥</div>
+                <span class="badge">{{ keys|length }} 个</span>
+            </div>
+            {% if keys %}
+                <div class="table-wrap">
+                    <table class="data-table data-table--cards">
+                        <thead>
+                            <tr>
+                                <th>名称</th>
+                                <th>前缀</th>
+                                <th>权限</th>
+                                <th>状态</th>
+                                <th>最后使用</th>
+                                <th class="cell-actions">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for key in keys %}
+                                <tr>
+                                    <td data-label="名称" class="cell-strong">{{ key.name }}</td>
+                                    <td data-label="前缀" class="cell-mono">{{ key.prefix }}</td>
+                                    <td data-label="权限"><span class="badge">{{ key.scope }}</span></td>
+                                    <td data-label="状态">
+                                        {% if key.revoked %}
+                                            <span class="badge badge--danger">已撤销</span>
+                                        {% elif key.expiry_date and key.expiry_date <= now %}
+                                            <span class="badge badge--warning">已过期</span>
+                                        {% else %}
+                                            <span class="badge badge--success">可用</span>
+                                        {% endif %}
+                                        {% if key.expiry_date %}<div class="muted text-xs">到期 {{ key.expiry_date|datetimefmt }}</div>{% endif %}
+                                    </td>
+                                    <td data-label="最后使用" class="muted text-xs">
+                                        {{ key.last_used_at|datetimefmt|default:"从未使用" }}
+                                    </td>
+                                    <td data-label="操作" class="cell-actions">
+                                        {% if not key.revoked %}
+                                            <form method="post" data-confirm="确定撤销 {{ key.name }}？使用该密钥的自动化会立即失败。">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="revoke">
+                                                <input type="hidden" name="prefix" value="{{ key.prefix }}">
+                                                <button class="btn btn--sm btn--danger"
+                                                        type="submit">{% icon "trash" "w-3.5 h-3.5" %} 撤销</button>
+                                            </form>
+                                        {% else %}
+                                            <span class="muted text-xs">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <span class="empty-icon">{% icon "key" %}</span>
+                    <div class="empty-title">还没有 API 密钥</div>
+                    <div class="empty-copy">创建 read 密钥给监控，write 密钥只给可信自动化。</div>
+                </div>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import F, Q
 from django.utils import timezone
 
+from ostium.operations.services import record_audit
+from ostium.operations.user_data import read_user_rows, render_user_export
 from ostium.proxy.models import ProxyUser, validate_user_name
 from ostium.proxy.services import create_proxy_user, parse_size
 from ostium.subscriptions.services import masked_token, subscription_links
@@ -76,6 +80,26 @@ class Command(BaseCommand):
         subscription.add_argument("name")
         subscription.add_argument("--reveal", action="store_true")
         subscription.add_argument("--json", action="store_true")
+
+        export = sub.add_parser("export", help="Export users as CSV or JSON.")
+        export.add_argument("--format", choices=("csv", "json"), default="csv")
+        export.add_argument("--output", default="")
+
+        imp = sub.add_parser("import", help="Create users from a CSV or JSON export.")
+        imp.add_argument("path")
+        imp.add_argument("--dry-run", action="store_true")
+
+        bulk = sub.add_parser("bulk", help="Apply an action to users matched by status.")
+        bulk.add_argument(
+            "--status", choices=("all", "active", "expiring", "expired", "disabled", "quota", "online"), default="all"
+        )
+        bulk.add_argument("--dry-run", action="store_true")
+        bulk.add_argument("--yes", action="store_true", help="Required with --delete.")
+        action = bulk.add_mutually_exclusive_group(required=True)
+        action.add_argument("--enable", action="store_true")
+        action.add_argument("--disable", action="store_true")
+        action.add_argument("--reset-usage", action="store_true")
+        action.add_argument("--delete", action="store_true")
 
     def handle(self, *args, **options):
         sub = options["subcommand"]
@@ -225,3 +249,149 @@ class Command(BaseCommand):
             self.stdout.write(f"  {link['label']}: {link['url']}")
         if not options["reveal"]:
             self.stdout.write("Use --reveal to print the full URLs (recorded as a sensitive terminal action).")
+
+    def _export(self, options):
+        users = list(ProxyUser.objects.all().order_by("name"))
+        body, _content_type = render_user_export(users, options["format"])
+        if options["output"]:
+            target = Path(options["output"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body, encoding="utf-8")
+            self.stdout.write(self.style.SUCCESS(f"Exported {len(users)} user(s) to {target}."))
+        else:
+            self.stdout.write(body, ending="")
+        record_audit(
+            action="user.exported",
+            detail={"format": options["format"], "count": len(users), "source": "cli"},
+        )
+
+    def _import(self, options):
+        path = Path(options["path"])
+        if not path.is_file():
+            raise CommandError(f"Import file not found: {path}")
+        try:
+            rows = read_user_rows(path)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            raise CommandError(f"Could not read import file: {exc}") from exc
+
+        created = 0
+        skipped = 0
+        errors: list[str] = []
+        for index, row in enumerate(rows, start=1):
+            raw_name = str(row.get("name") or "").strip()
+            if not raw_name:
+                errors.append(f"row {index}: missing name")
+                continue
+            try:
+                name = validate_user_name(raw_name)
+            except ValidationError as exc:
+                errors.append(f"{raw_name}: {'; '.join(exc.messages)}")
+                continue
+            if ProxyUser.objects.filter(name=name).exists():
+                skipped += 1
+                continue
+            try:
+                quota_raw = row.get("quota_bytes")
+                if quota_raw is None or str(quota_raw).strip() == "":
+                    quota_raw = row.get("quota", "0")
+                quota = parse_size(int(quota_raw) if str(quota_raw).isdigit() else str(quota_raw))
+                cycle = str(row.get("quota_cycle") or row.get("cycle") or ProxyUser.QuotaCycle.TOTAL)
+                if cycle not in ProxyUser.QuotaCycle.values:
+                    raise ValueError(f"invalid quota cycle: {cycle}")
+                expires = _datetime(str(row.get("expires_at") or row.get("expires") or ""))
+                if expires is not None and expires <= timezone.now():
+                    raise ValueError("expiry must be in the future")
+                enabled = self._bool(row.get("enabled", True))
+                note = str(row.get("note") or "")[:200]
+            except (ValueError, TypeError) as exc:
+                errors.append(f"{name}: {exc}")
+                continue
+            if options["dry_run"]:
+                created += 1
+                continue
+            create_proxy_user(
+                name,
+                quota_bytes=quota,
+                quota_cycle=cycle,
+                expires_at=expires,
+                note=note,
+                enabled=enabled,
+            )
+            created += 1
+
+        summary = f"Created {created}, skipped existing {skipped}, errors {len(errors)}."
+        self.stdout.write(self.style.SUCCESS(summary) if not errors else summary)
+        for error in errors[:20]:
+            self.stdout.write(f"  error: {error}")
+        if not options["dry_run"]:
+            record_audit(
+                action="user.imported",
+                detail={"created": created, "skipped": skipped, "errors": len(errors), "source": "cli"},
+            )
+        if errors:
+            raise CommandError("Some users could not be imported; see the errors above.")
+
+    @staticmethod
+    def _bool(value) -> bool:
+        if isinstance(value, bool):
+            return value
+        text = str(value).strip().lower()
+        if text in {"", "1", "true", "yes", "on"}:
+            return True
+        if text in {"0", "false", "no", "off"}:
+            return False
+        raise ValueError(f"invalid enabled value: {value}")
+
+    def _bulk(self, options):
+        now = timezone.now()
+        queryset = ProxyUser.objects.all()
+        status = options["status"]
+        if status == "active":
+            queryset = (
+                queryset.filter(enabled=True)
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+                .filter(Q(quota_bytes=0) | Q(used_bytes__lt=F("quota_bytes")))
+            )
+        elif status == "expiring":
+            queryset = queryset.filter(enabled=True, expires_at__gt=now, expires_at__lte=now + timedelta(days=7))
+        elif status == "expired":
+            queryset = queryset.filter(expires_at__lte=now)
+        elif status == "disabled":
+            queryset = queryset.filter(enabled=False)
+        elif status == "quota":
+            queryset = queryset.filter(enabled=True, quota_bytes__gt=0, used_bytes__gte=F("quota_bytes"))
+        elif status == "online":
+            queryset = queryset.filter(last_seen_at__gte=now - timedelta(seconds=60))
+        users = list(queryset.order_by("name"))
+
+        action = (
+            "delete"
+            if options["delete"]
+            else "disable"
+            if options["disable"]
+            else "enable"
+            if options["enable"]
+            else "reset-usage"
+        )
+        if action == "delete" and not options["yes"] and not options["dry_run"]:
+            raise CommandError("--delete requires --yes.")
+        if not users:
+            self.stdout.write("No matching users.")
+            return
+        if options["dry_run"]:
+            self.stdout.write(f"Would {action} {len(users)} user(s): {', '.join(user.name for user in users[:50])}")
+            return
+        for user in users:
+            if action == "delete":
+                user.delete()
+            elif action == "disable":
+                user.disable()
+            elif action == "enable":
+                user.enable()
+            else:
+                user.reset_usage()
+        record_audit(
+            action="user.bulk",
+            detail={"action": action, "status": status, "count": len(users)},
+        )
+        self.stdout.write(self.style.SUCCESS(f"{action} applied to {len(users)} user(s)."))

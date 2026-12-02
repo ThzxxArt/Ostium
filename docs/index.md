@@ -1,6 +1,6 @@
 # Ostium Server
 
-Ostium 0.2.19 是一个 **Linux 单机、单管理员、私人代理服务端**。
+Ostium 0.2.20 是一个 **Linux 单机、单管理员、私人代理服务端**。
 它把管理面（Django + Aurora Console）和数据面（sing-box）放在同一台主机上，
 对外只暴露一条标准订阅链接和代理端口。
 
@@ -39,6 +39,7 @@ Ostium 0.2.19 是一个 **Linux 单机、单管理员、私人代理服务端**�
 
 ## 质量记录
 
+- [0.2.20 管理面效率](review/0.2.20-admin-efficiency.md)
 - [0.2.19 五项核心运维迭代](review/0.2.19-five-features.md)
 - [0.2.18 异地备份复制](review/0.2.18-offsite-copy.md)
 - [0.2.17 备份可靠性闭环](review/0.2.17-backup-assurance.md)
@@ -55,4 +56,4 @@ Ostium 0.2.19 是一个 **Linux 单机、单管理员、私人代理服务端**�
 
 ## 版本与许可
 
-当前版本 `0.2.19`，AGPL-3.0-or-later。旧版本只存在于 git 历史与 `v0.1.12` tag。
+当前版本 `0.2.20`，AGPL-3.0-or-later。旧版本只存在于 git 历史与 `v0.1.12` tag。

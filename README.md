@@ -123,6 +123,8 @@
 - **证书**：到期环、来源、分配线路、certbot 提示。
 - **日志**：终端质感、级别 chip、过滤、下载。
 - **任务 / 系统 / 设置 / 审计**：完整运维闭环。
+- **API 密钥**：控制台签发/撤销 scoped key，明文只显示一次。
+- **用户批量**：CSV/JSON 导入导出；CLI 按状态批量启用、停用、重置或删除。
 
 ---
 
@@ -376,7 +378,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.19`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.20`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -494,6 +496,8 @@ ostium user rotate alice --subscription
 ostium user reset-usage alice
 ostium user subscription alice --reveal
 ostium user delete alice
+ostium user export --format csv --output /tmp/users.csv
+ostium user import /tmp/users.csv --dry-run
 
 # 线路
 ostium inbound init --enable vless,shadowsocks
@@ -744,6 +748,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.19 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.20 · Made for the quiet corner of the internet.</sub>
 
 </div>

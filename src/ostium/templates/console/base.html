@@ -141,6 +141,11 @@
                     </nav>
                     <nav class="nav-group" aria-label="高级">
                         <div class="nav-label">高级</div>
+                        <a class="nav-item {% if active_nav == 'api_keys' %}is-active{% endif %}"
+                           href="{% url 'console:api_keys' %}"
+                           @click="closeSidebar">
+                            {% icon "key" %}<span>API 密钥</span>
+                        </a>
                         <a class="nav-item"
                            href="{% url 'docs' %}"
                            target="_blank"

@@ -23,6 +23,8 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from django_q.models import Task
 
 from ostium import paths
+from ostium.accounts.forms import ApiKeyForm
+from ostium.accounts.models import ApiKey
 from ostium.certificates.forms import CertificateImportForm
 from ostium.certificates.models import Certificate
 from ostium.certificates.services import import_certificate
@@ -56,6 +58,7 @@ from ostium.operations.forms import (
 )
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import record_audit
+from ostium.operations.user_data import render_user_export
 from ostium.proxy.health import check_inbounds, pick_random_port, pick_reality_target
 from ostium.proxy.models import Inbound, ProxyUser, TrafficDaily
 from ostium.proxy.services import mark_dirty
@@ -301,6 +304,25 @@ def users(request):
             "inbounds": Inbound.objects.filter(enabled=True),
         },
     )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET"])
+def users_export(request):
+    fmt = request.GET.get("format", "csv")
+    if fmt not in {"csv", "json"}:
+        return HttpResponseBadRequest("Unknown export format.")
+    users = list(ProxyUser.objects.all().order_by("name"))
+    body, content_type = render_user_export(users, fmt)
+    record_audit(
+        action="user.exported",
+        request=request,
+        detail={"format": fmt, "count": len(users)},
+    )
+    response = HttpResponse(body, content_type=content_type)
+    timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
+    response["Content-Disposition"] = f'attachment; filename="ostium-users-{timestamp}.{fmt}"'
+    return response
 
 
 def models_f(name: str):
@@ -907,6 +929,52 @@ def alert_ack(request, alert_id):
     record_audit(action="alert.acknowledged", request=request, target=alert.code)
     messages.success(request, "告警已确认。")
     return redirect("console:dashboard")
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET", "POST"])
+def api_keys(request):
+    form = ApiKeyForm()
+    created_key = ""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create":
+            form = ApiKeyForm(request.POST)
+            if form.is_valid():
+                days = form.cleaned_data["expires_days"]
+                expiry = timezone.now() + timedelta(days=days) if days else None
+                key, plaintext = ApiKey.objects.create_key(
+                    name=form.cleaned_data["name"],
+                    scope=form.cleaned_data["scope"],
+                    expiry_date=expiry,
+                    created_by=request.user,
+                )
+                record_audit(action="api_key.created", request=request, target=key.name)
+                created_key = plaintext
+                form = ApiKeyForm()
+        elif action == "revoke":
+            prefix = request.POST.get("prefix", "").strip()
+            updated = ApiKey.objects.filter(prefix=prefix).update(revoked=True)
+            if updated:
+                record_audit(action="api_key.revoked", request=request, target=prefix)
+                messages.success(request, "API 密钥已撤销。")
+            else:
+                messages.warning(request, "没有找到该 API 密钥。")
+            return redirect("console:api_keys")
+        else:
+            return HttpResponseBadRequest("Unknown action.")
+    keys = ApiKey.objects.select_related("created_by").order_by("-created")
+    return render(
+        request,
+        "console/api_keys.html",
+        {
+            "active_nav": "api_keys",
+            "form": form,
+            "keys": keys,
+            "created_key": created_key,
+            "now": timezone.now(),
+        },
+    )
 
 
 @staff_member_required(login_url="accounts:login")
