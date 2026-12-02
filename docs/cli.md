@@ -58,6 +58,7 @@ ostium cert import --domain vpn.example.com --cert fullchain.pem --key privkey.p
 ostium cert sync --dir /etc/letsencrypt/live
 ostium cert self-signed --domain test.local --days 365
 ostium cert list
+ostium cert status --json
 ostium cert delete test.local
 ```
 

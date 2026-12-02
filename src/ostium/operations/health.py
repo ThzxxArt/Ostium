@@ -121,7 +121,7 @@ def metrics(request: HttpRequest) -> HttpResponse:
     BACKUP_VERIFY_OK.set(1 if health["verify_ok"] else 0)
     copy = backup_copy_status()
     BACKUP_COPY_CONFIGURED.set(1 if copy["configured"] else 0)
-    BACKUP_COPY_OK.set(1 if copy["last_ok"] else 0)
+    BACKUP_COPY_OK.set(1 if copy["configured"] and copy["last_ok"] else 0)
     BACKUP_TOTAL_BYTES.set(Backup.objects.aggregate(total=Sum("size"))["total"] or 0)
 
     entrypoint = entrypoint_status()

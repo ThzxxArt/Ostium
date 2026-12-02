@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -45,6 +45,7 @@ from ostium.operations.backup import (
     save_backup_password,
     verify_backup_file,
 )
+from ostium.operations.certificate_status import certificate_status
 from ostium.operations.diagnostics import build_diagnostics
 from ostium.operations.doctor import doctor_summary, run_doctor
 from ostium.operations.entrypoint import entrypoint_status
@@ -61,7 +62,7 @@ from ostium.operations.services import record_audit
 from ostium.operations.user_data import render_user_export
 from ostium.proxy.health import check_inbounds, pick_random_port, pick_reality_target
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
-from ostium.proxy.services import mark_dirty
+from ostium.proxy.services import filter_users, mark_dirty
 from ostium.subscriptions.checks import check_subscription
 from ostium.subscriptions.endpoints import build_endpoints
 from ostium.subscriptions.services import (
@@ -256,24 +257,7 @@ def users(request):
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "all")
     now = timezone.now()
-    if query:
-        queryset = queryset.filter(Q(name__icontains=query) | Q(note__icontains=query))
-    if status == "active":
-        queryset = (
-            queryset.filter(enabled=True)
-            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-            .filter(Q(quota_bytes=0) | Q(used_bytes__lt=models_f("quota_bytes")))
-        )
-    elif status == "disabled":
-        queryset = queryset.filter(enabled=False)
-    elif status == "expired":
-        queryset = queryset.filter(enabled=True, expires_at__lte=now)
-    elif status == "expiring":
-        queryset = queryset.filter(enabled=True, expires_at__gt=now, expires_at__lte=now + timedelta(days=7))
-    elif status == "quota":
-        queryset = queryset.filter(enabled=True, quota_bytes__gt=0).filter(used_bytes__gte=models_f("quota_bytes"))
-    elif status == "online":
-        queryset = queryset.filter(last_seen_at__gte=now - timedelta(seconds=60))
+    queryset = filter_users(queryset, query=query, status=status, now=now)
 
     sort = request.GET.get("sort", "name")
     sort_map = {
@@ -312,7 +296,12 @@ def users_export(request):
     fmt = request.GET.get("format", "csv")
     if fmt not in {"csv", "json"}:
         return HttpResponseBadRequest("Unknown export format.")
-    users = list(ProxyUser.objects.all().order_by("name"))
+    queryset = filter_users(
+        ProxyUser.objects.all(),
+        query=request.GET.get("q", "").strip(),
+        status=request.GET.get("status", "all"),
+    )
+    users = list(queryset.order_by("name"))
     body, content_type = render_user_export(users, fmt)
     record_audit(
         action="user.exported",
@@ -323,12 +312,6 @@ def users_export(request):
     timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
     response["Content-Disposition"] = f'attachment; filename="ostium-users-{timestamp}.{fmt}"'
     return response
-
-
-def models_f(name: str):
-    from django.db.models import F
-
-    return F(name)
 
 
 @staff_member_required(login_url="accounts:login")
@@ -650,6 +633,7 @@ def certificates(request):
         {
             "active_nav": "certificates",
             "records": records,
+            "certificate_status": certificate_status(),
             "import_url": reverse("console:certificate_import"),
         },
     )

@@ -400,7 +400,9 @@ class Worker:
         if not status.get("configured"):
             self.entrypoint_failures = 0
             resolve_alert("entrypoint_unhealthy")
+            resolve_alert("entrypoint_certificate_expiring")
             return
+        self._check_entrypoint_certificate(status)
         if status.get("ok"):
             self.entrypoint_failures = 0
             resolve_alert("entrypoint_unhealthy")
@@ -427,6 +429,30 @@ class Worker:
                 "public": str(public.get("detail", ""))[:300],
             },
         )
+
+    def _check_entrypoint_certificate(self, status: dict) -> None:
+        local = status.get("local") or {}
+        days = local.get("cert_days")
+        if days is None:
+            return
+        if days <= 0:
+            raise_alert(
+                code="entrypoint_certificate_expiring",
+                level="critical",
+                message="The Caddy entrypoint certificate has expired.",
+                fingerprint="entrypoint_certificate_expiring",
+                detail={"days": days},
+            )
+        elif days <= 14:
+            raise_alert(
+                code="entrypoint_certificate_expiring",
+                level="warning",
+                message=f"The Caddy entrypoint certificate expires in {days} days.",
+                fingerprint="entrypoint_certificate_expiring",
+                detail={"days": days},
+            )
+        else:
+            resolve_alert("entrypoint_certificate_expiring")
 
     def _check_backup_health(self) -> None:
         """Verify the latest automatic backup and alert on stale/missing files."""

@@ -3,18 +3,17 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import F, Q
 from django.utils import timezone
 
 from ostium.operations.services import record_audit
 from ostium.operations.user_data import read_user_rows, render_user_export
 from ostium.proxy.models import ProxyUser, validate_user_name
-from ostium.proxy.services import create_proxy_user, parse_size
+from ostium.proxy.services import create_proxy_user, filter_users, parse_size
 from ostium.subscriptions.services import masked_token, subscription_links
 
 
@@ -84,6 +83,12 @@ class Command(BaseCommand):
         export = sub.add_parser("export", help="Export users as CSV or JSON.")
         export.add_argument("--format", choices=("csv", "json"), default="csv")
         export.add_argument("--output", default="")
+        export.add_argument(
+            "--status",
+            choices=("all", "active", "expiring", "expired", "disabled", "quota", "online"),
+            default="all",
+        )
+        export.add_argument("--query", default="")
 
         imp = sub.add_parser("import", help="Create users from a CSV or JSON export.")
         imp.add_argument("path")
@@ -251,7 +256,12 @@ class Command(BaseCommand):
             self.stdout.write("Use --reveal to print the full URLs (recorded as a sensitive terminal action).")
 
     def _export(self, options):
-        users = list(ProxyUser.objects.all().order_by("name"))
+        queryset = filter_users(
+            ProxyUser.objects.all(),
+            query=options["query"],
+            status=options["status"],
+        )
+        users = list(queryset.order_by("name"))
         body, _content_type = render_user_export(users, options["format"])
         if options["output"]:
             target = Path(options["output"])
@@ -344,25 +354,8 @@ class Command(BaseCommand):
 
     def _bulk(self, options):
         now = timezone.now()
-        queryset = ProxyUser.objects.all()
         status = options["status"]
-        if status == "active":
-            queryset = (
-                queryset.filter(enabled=True)
-                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
-                .filter(Q(quota_bytes=0) | Q(used_bytes__lt=F("quota_bytes")))
-            )
-        elif status == "expiring":
-            queryset = queryset.filter(enabled=True, expires_at__gt=now, expires_at__lte=now + timedelta(days=7))
-        elif status == "expired":
-            queryset = queryset.filter(expires_at__lte=now)
-        elif status == "disabled":
-            queryset = queryset.filter(enabled=False)
-        elif status == "quota":
-            queryset = queryset.filter(enabled=True, quota_bytes__gt=0, used_bytes__gte=F("quota_bytes"))
-        elif status == "online":
-            queryset = queryset.filter(last_seen_at__gte=now - timedelta(seconds=60))
-        users = list(queryset.order_by("name"))
+        users = list(filter_users(ProxyUser.objects.all(), status=status, now=now).order_by("name"))
 
         action = (
             "delete"

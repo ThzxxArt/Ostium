@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -13,6 +14,7 @@ from ostium.certificates.services import (
     import_certificate,
     sync_directory,
 )
+from ostium.operations.certificate_status import certificate_status
 
 
 class Command(BaseCommand):
@@ -21,6 +23,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         sub = parser.add_subparsers(dest="subcommand", required=True)
         sub.add_parser("list", help="List certificates.")
+        status = sub.add_parser("status", help="Show certbot, Caddy and inventory status.")
+        status.add_argument("--json", action="store_true")
 
         imp = sub.add_parser("import", help="Import a certificate and key.")
         imp.add_argument("--domain", required=True)
@@ -47,6 +51,22 @@ class Command(BaseCommand):
                 f"{cert.domain:40} {cert.status:10} {cert.days_remaining:4}d  "
                 f"{cert.get_source_display():12} {'managed' if cert.auto_renew else 'manual'}"
             )
+
+    def _status(self, options):
+        status = certificate_status()
+        if options["json"]:
+            self.stdout.write(json.dumps(status, ensure_ascii=False, indent=2))
+            return
+        self.stdout.write(f"certbot.timer: {status['certbot']['detail']}")
+        if status["entrypoint"]["cert_days"] is not None:
+            self.stdout.write(f"Caddy certificate: {status['entrypoint']['cert_days']} days remaining.")
+        else:
+            self.stdout.write("Caddy certificate: not configured or unavailable.")
+        inventory = status["inventory"]
+        self.stdout.write(
+            f"Line certificates: {inventory['total']} total, "
+            f"{inventory['expiring_30d']} expiring within 30 days, {inventory['expired']} expired."
+        )
 
     def _import(self, options):
         cert_file = Path(options["cert"])

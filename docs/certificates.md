@@ -47,6 +47,26 @@ ostium cert self-signed --domain test.local --days 365
 自签证书适合内网测试。订阅会尽量包含 `pinSHA256`，但不同客户端支持不一致；
 生产环境请使用可信证书。
 
+## 续期状态
+
+```bash
+ostium cert status
+ostium cert status --json
+```
+
+输出：
+
+- `certbot.timer` 是否活跃；
+- Caddy 控制台入口证书剩余天数；
+- 线路证书总数、30 天内到期数、已过期数。
+
+控制台「证书」页顶部也显示同一组状态；`ostium doctor` 在
+`certbot.timer` 未运行时给出 WARN，worker 在 Caddy 入口证书 ≤14 天时触发
+`entrypoint_certificate_expiring` 告警。
+
+Docker 或非 systemd 环境无法读取 timer，会显示“systemd 不可用”，需要由外部
+cron/证书管理器负责续期。
+
 ## 到期
 
 - ≤30 天：总览与证书页告警。

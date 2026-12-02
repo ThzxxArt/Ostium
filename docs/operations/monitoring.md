@@ -98,6 +98,7 @@ UUID 或证书私钥。
 | `certificate_expired` | 证书已过期 |
 | `disk_low` | 数据盘 <1 GiB |
 | `entrypoint_unhealthy` | Caddy 8443 或公网 HTTPS 入口连续两次检查失败 |
+| `entrypoint_certificate_expiring` | Caddy 入口证书 ≤14 天或已过期 |
 | `backup_stale` | 最新自动备份超过 30 小时 |
 | `backup_missing` | 最新自动备份记录存在但文件丢失 |
 | `backup_verify_failed` | 最新自动备份无法解密或校验失败 |

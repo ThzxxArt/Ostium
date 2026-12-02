@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import transaction
-from django.db.models import F, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 
 from ostium.operations.models import RuntimeState
@@ -83,6 +83,37 @@ def create_proxy_user(
     user.save()
     StatsEpoch.objects.get_or_create(user=user, active=True)
     return user, token
+
+
+def filter_users(
+    queryset: QuerySet[ProxyUser],
+    *,
+    query: str = "",
+    status: str = "all",
+    now=None,
+) -> QuerySet[ProxyUser]:
+    """Apply the console/CLI user filters to a queryset."""
+
+    now = now or timezone.now()
+    if query:
+        queryset = queryset.filter(Q(name__icontains=query) | Q(note__icontains=query))
+    if status == "active":
+        queryset = (
+            queryset.filter(enabled=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .filter(Q(quota_bytes=0) | Q(used_bytes__lt=F("quota_bytes")))
+        )
+    elif status == "disabled":
+        queryset = queryset.filter(enabled=False)
+    elif status == "expired":
+        queryset = queryset.filter(enabled=True, expires_at__lte=now)
+    elif status == "expiring":
+        queryset = queryset.filter(enabled=True, expires_at__gt=now, expires_at__lte=now + timedelta(days=7))
+    elif status == "quota":
+        queryset = queryset.filter(enabled=True, quota_bytes__gt=0).filter(used_bytes__gte=F("quota_bytes"))
+    elif status == "online":
+        queryset = queryset.filter(last_seen_at__gte=now - timedelta(seconds=60))
+    return queryset
 
 
 def active_queryset() -> QuerySet[ProxyUser]:
@@ -194,6 +225,7 @@ __all__ = [
     "create_proxy_user",
     "enabled_inbounds",
     "enforce_limits",
+    "filter_users",
     "mark_dirty",
     "parse_size",
 ]

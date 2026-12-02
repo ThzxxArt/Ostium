@@ -20,6 +20,46 @@
     </div>
 {% endblock %}
 {% block content %}
+    <section class="panel" style="margin-bottom:18px">
+        <div class="panel-head">
+            <div class="panel-title">{% icon "shield" %} 续期状态</div>
+            <span class="badge {% if certificate_status.certbot.active %}badge--success{% else %}badge--warning{% endif %}">
+                {% if certificate_status.certbot.available %}
+                    {% if certificate_status.certbot.active %}certbot.timer 活跃{% else %}certbot.timer 未运行{% endif %}
+                {% else %}
+                    systemd 不可用
+                {% endif %}
+            </span>
+        </div>
+        <div class="panel-body">
+            <div class="detail-list">
+                <div class="detail-item">
+                    <div class="meta-label">控制台入口证书</div>
+                    <div class="meta-value">
+                        {% if certificate_status.entrypoint.cert_days is not None %}
+                            {{ certificate_status.entrypoint.cert_days }} 天后到期
+                        {% elif certificate_status.entrypoint.configured %}
+                            暂时无法读取
+                        {% else %}
+                            未配置公网地址
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <div class="meta-label">certbot.timer</div>
+                    <div class="meta-value">{{ certificate_status.certbot.detail }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="meta-label">线路证书</div>
+                    <div class="meta-value">
+                        {{ certificate_status.inventory.total }} 张 · 30 天内到期
+                        {{ certificate_status.inventory.expiring_30d }} · 已过期
+                        {{ certificate_status.inventory.expired }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
     {% if records %}
         <div class="cert-grid">
             {% for cert in records %}

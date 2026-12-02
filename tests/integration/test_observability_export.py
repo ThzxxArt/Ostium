@@ -41,6 +41,15 @@ def test_metrics_include_backup_entrypoint_and_certificates(admin_client, settin
 
 
 @pytest.mark.django_db
+def test_backup_copy_metric_requires_configuration(admin_client, monkeypatch):
+    monkeypatch.delenv("OSTIUM_BACKUP_COPY_COMMAND", raising=False)
+    AuditEvent.objects.create(action="backup.copied", target="historical.ostb")
+    body = admin_client.get("/metrics").content.decode()
+    assert "ostium_backup_copy_configured 0.0" in body
+    assert "ostium_backup_copy_ok 0.0" in body
+
+
+@pytest.mark.django_db
 def test_audit_console_csv_export(admin_client, admin_user):
     AuditEvent.objects.create(actor=admin_user, action="user.created", target="alice", detail={"x": 1})
     response = admin_client.get("/audit/?download=csv")

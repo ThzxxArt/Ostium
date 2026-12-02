@@ -3,6 +3,25 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.22 — 2026-12-02
+
+### Added
+
+- `ostium cert status` and a certificates-page renewal panel: certbot timer,
+  Caddy entrypoint certificate and line-certificate inventory.
+- Doctor check for `certbot.timer`.
+- Worker alert `entrypoint_certificate_expiring` when the Caddy certificate has
+  ≤14 days remaining.
+- Users export now honours the console `status` / `q` filters; CLI export adds
+  `--status` and `--query`.
+
+### Fixed
+
+- `ostium_backup_copy_ok` is 0 unless an offsite copy command is currently
+  configured and its last run succeeded.
+- User bulk filters reuse the console filter logic, so expired/disabled
+  semantics stay consistent.
+
 ## 0.2.21 — 2026-12-02
 
 ### Added

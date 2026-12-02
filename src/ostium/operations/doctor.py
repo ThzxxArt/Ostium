@@ -319,6 +319,23 @@ def run_doctor(*, entrypoint: dict | None = None) -> list[dict]:
     else:
         checks.append(Check("DoH", "warn", "DoH probe failed.", "The worker can fall back to UDP DNS (auto mode)."))
 
+    from .certificate_status import certbot_timer_status
+
+    certbot = certbot_timer_status()
+    if not certbot["available"]:
+        checks.append(Check("Certbot timer", "pass", certbot["detail"]))
+    elif certbot["active"]:
+        checks.append(Check("Certbot timer", "pass", "certbot.timer is active."))
+    else:
+        checks.append(
+            Check(
+                "Certbot timer",
+                "warn",
+                certbot["detail"],
+                "Start certbot.timer so Caddy certificates renew automatically.",
+            )
+        )
+
     soon = [cert for cert in Certificate.objects.all() if cert.days_remaining <= 30]
     if soon:
         checks.append(

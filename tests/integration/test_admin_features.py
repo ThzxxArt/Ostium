@@ -106,6 +106,37 @@ def test_user_export_console_json(admin_client):
 
 
 @pytest.mark.django_db
+def test_user_export_respects_console_filters(admin_client):
+    create_proxy_user("active")
+    disabled, _ = create_proxy_user("disabled")
+    disabled.disable()
+    response = admin_client.get("/users/export/?format=json&status=disabled")
+    payload = json.loads(response.content)
+    assert [row["name"] for row in payload] == ["disabled"]
+
+
+@pytest.mark.django_db
+def test_user_export_cli_status(admin_user, tmp_path):
+    create_proxy_user("active")
+    disabled, _ = create_proxy_user("disabled")
+    disabled.disable()
+    output = tmp_path / "disabled.json"
+    call_command(
+        "user",
+        "export",
+        "--format",
+        "json",
+        "--status",
+        "disabled",
+        "--output",
+        str(output),
+        stdout=io.StringIO(),
+    )
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert [row["name"] for row in payload] == ["disabled"]
+
+
+@pytest.mark.django_db
 def test_user_export_rejects_bad_format(admin_client):
     assert admin_client.get("/users/export/?format=yaml").status_code == 400
 
@@ -210,6 +241,6 @@ def test_user_bulk_dry_run_disable_and_delete():
     assert active.enabled is True
 
     with pytest.raises(CommandError):
-        call_command("user", "bulk", "--status", "expired", "--delete", stdout=io.StringIO())
-    call_command("user", "bulk", "--status", "expired", "--delete", "--yes", stdout=io.StringIO())
+        call_command("user", "bulk", "--status", "disabled", "--delete", stdout=io.StringIO())
+    call_command("user", "bulk", "--status", "disabled", "--delete", "--yes", stdout=io.StringIO())
     assert not ProxyUser.objects.filter(name="expired").exists()
