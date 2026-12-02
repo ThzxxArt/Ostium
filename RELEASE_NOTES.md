@@ -38,6 +38,19 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.16, revision 34/34
+pre-upgrade backup created automatically
+ostium entrypoint check: PASS
+Caddy TLS: 127.0.0.1:8443 with SNI vpn.ostium.cn, HTTP 200
+Public HTTPS: 200 in 296 ms
+Entrypoint certificate: 76 days remaining
+```
+
 ## Install
 
 ```bash

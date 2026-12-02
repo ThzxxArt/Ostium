@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.16/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.16` / `:latest`
+- GHCR digest：`sha256:3a421df9df44ed64671cc97b66a94d7fef11dc56c9491743fb33d229e4cac141`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.16
 - tag：`v0.2.16`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`entrypoint check` 与 doctor 的 Caddy TLS、
+  Public console、入口证书检查全部 PASS
 
 本版增加入口可达性自检：`ostium entrypoint check`、doctor 的 Caddy/公网入口检查、
 系统页入口状态卡、worker `entrypoint_unhealthy` 告警，以及安装/升级后的入口检查。
