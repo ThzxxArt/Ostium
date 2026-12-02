@@ -28,6 +28,17 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.27, revision 45/45
+backup verify with fixture parsing: PASS
+preflight: 23 PASS, 1 WARN, 0 FAIL
+email alerts: not enabled in production
+```
+
 ## Install
 
 ```bash

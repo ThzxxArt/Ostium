@@ -11,8 +11,11 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.27/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.27` / `:latest`
+- GHCR digest：`sha256:2c78f0a285a864d64e802291b2caed65068e0af10f2bf258f6fbd177570028d8`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.27
 - tag：`v0.2.27`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，备份 fixture 校验通过，preflight 23 PASS / 1 WARN / 0 FAIL；邮件告警未启用
 
 本版增加邮件告警、测试邮件和发送审计，并让备份验证检查 database.json 是否为
 合法 Django fixture。
