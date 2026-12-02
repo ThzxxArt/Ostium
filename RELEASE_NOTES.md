@@ -30,6 +30,18 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.24, revision 42/42
+API user export: 1 user, no credentials
+API user traffic: 5 rows
+API backup copy: returns 400 when the copy command is not configured
+temporary API keys: revoked
+```
+
 ## Install
 
 ```bash

@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.24/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.24` / `:latest`
+- GHCR digest：`sha256:5e830af3874c104f204f44ec68e939e69272e90f5812b9c2d90519a384b113b4`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.24
 - tag：`v0.2.24`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，API 用户导出/流量实测可用，备份复制接口
+  在未配置复制命令时按预期返回 400
 
 本版补齐控制台/API 操作：用户导入预览、备份立即复制、API 用户导出/流量、
 API 备份复制；CLI 与控制台共享用户导入校验。
