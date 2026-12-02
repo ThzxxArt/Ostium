@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.25/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.25` / `:latest`
+- GHCR digest：`sha256:a1c1fd889591613dbe4620d86d07f7480c1654e1262ec4f1cb8e4cc1afa38f90`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.25
 - tag：`v0.2.25`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，stats 排序、cert status 正常，Webhook
+  未配置（测试按钮会提示先保存）
 
 本版增加 Webhook 测试与发送审计、`cert renew` 手动续期、API key 最后 IP，
 并修复 stats Top 用户排序。

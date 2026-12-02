@@ -26,6 +26,18 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.25, revision 43/43
+pre-upgrade backup created automatically
+ostium stats: four inbound rows and top user
+ostium cert status: certbot.timer active, Caddy certificate 76 days
+webhook: not configured in production
+```
+
 ## Install
 
 ```bash
