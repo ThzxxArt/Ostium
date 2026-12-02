@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.19/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.19` / `:latest`
+- GHCR digest：`sha256:0e256cd5dec0d1c01cc3fd7f364f5f6668d8dc99b4c38d6b3d533e19133ebb36`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.19
 - tag：`v0.2.19`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`preflight` 22 PASS / 1 WARN / 0 FAIL，
+  新指标和 `audit export` 实测可用
 
 本版为 5 项核心运维迭代：备份/入口/证书/用户指标、审计 CSV/JSON 导出、
 异地复制失败自动重试、用户到期提醒与筛选、升级前 `preflight`。
