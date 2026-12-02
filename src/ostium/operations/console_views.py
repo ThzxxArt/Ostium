@@ -42,6 +42,7 @@ from ostium.operations.backup import (
     create_backup,
     delete_backup,
     get_backup_password,
+    run_backup_copy,
     save_backup_password,
     verify_backup_file,
 )
@@ -56,10 +57,17 @@ from ostium.operations.forms import (
     InboundForm,
     SettingsForm,
     UserEditForm,
+    UserImportForm,
 )
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import record_audit
-from ostium.operations.user_data import render_traffic_export, render_user_export, traffic_rows
+from ostium.operations.user_data import (
+    read_user_upload,
+    render_traffic_export,
+    render_user_export,
+    traffic_rows,
+)
+from ostium.operations.user_import import import_user_rows
 from ostium.proxy.health import check_inbounds, pick_random_port, pick_reality_target
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
 from ostium.proxy.services import filter_users, mark_dirty
@@ -355,6 +363,42 @@ def user_traffic_export(request, user_id):
     timestamp = timezone.now().strftime("%Y%m%d-%H%M%S")
     response["Content-Disposition"] = f'attachment; filename="ostium-{user.name}-traffic-{timestamp}.{fmt}"'
     return response
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["GET", "POST"])
+def user_import(request):
+    form = UserImportForm()
+    outcome = None
+    if request.method == "POST":
+        form = UserImportForm(request.POST, request.FILES)
+        if form.is_valid():
+            try:
+                rows = read_user_upload(form.cleaned_data["file"])
+                outcome = import_user_rows(rows, dry_run=bool(form.cleaned_data["dry_run"]))
+            except (OSError, ValueError, UnicodeDecodeError) as exc:
+                form.add_error("file", f"无法读取导入文件：{exc}")
+            else:
+                if not outcome.dry_run:
+                    record_audit(
+                        action="user.imported",
+                        request=request,
+                        detail={
+                            "created": outcome.created,
+                            "skipped": outcome.skipped,
+                            "errors": len(outcome.errors),
+                            "source": "console",
+                        },
+                    )
+                    messages.success(
+                        request,
+                        f"导入完成：创建 {outcome.created}，跳过 {outcome.skipped}，错误 {len(outcome.errors)}。",
+                    )
+    return render(
+        request,
+        "console/user_import.html",
+        {"active_nav": "users", "form": form, "outcome": outcome},
+    )
 
 
 @staff_member_required(login_url="accounts:login")
@@ -886,6 +930,25 @@ def backup_download(request, backup_id):
         filename=backup.filename,
         content_type="application/octet-stream",
     )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["POST"])
+def backup_copy(request, backup_id):
+    backup = get_object_or_404(Backup, pk=backup_id)
+    try:
+        path = backup_file_path(backup.filename)
+    except BackupError as exc:
+        messages.error(request, f"备份文件不可用：{exc}")
+        return redirect("console:backup_detail", backup_id=backup.pk)
+    result = run_backup_copy(path, actor=request.user, request=request)
+    if not result.configured:
+        messages.error(request, "没有配置 OSTIUM_BACKUP_COPY_COMMAND，无法复制到异地。")
+    elif result.ok:
+        messages.success(request, result.detail)
+    else:
+        messages.error(request, result.detail)
+    return redirect("console:backup_detail", backup_id=backup.pk)
 
 
 @staff_member_required(login_url="accounts:login")

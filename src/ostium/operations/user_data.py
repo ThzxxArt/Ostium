@@ -89,11 +89,18 @@ def render_traffic_export(rows: list[dict[str, Any]], fmt: str) -> tuple[str, st
     raise ValueError("Unsupported traffic export format.")
 
 
-def read_user_rows(path: Path) -> list[dict[str, Any]]:
-    if path.suffix.lower() == ".json":
-        payload = json.loads(path.read_text(encoding="utf-8"))
+def parse_user_text(text: str, filename: str) -> list[dict[str, Any]]:
+    if filename.lower().endswith(".json"):
+        payload = json.loads(text)
         if not isinstance(payload, list):
             raise ValueError("JSON import must contain a list of objects.")
         return [dict(item) for item in payload if isinstance(item, dict)]
-    with path.open("r", encoding="utf-8", newline="") as handle:
-        return [dict(row) for row in csv.DictReader(handle)]
+    return [dict(row) for row in csv.DictReader(io.StringIO(text))]
+
+
+def read_user_rows(path: Path) -> list[dict[str, Any]]:
+    return parse_user_text(path.read_text(encoding="utf-8-sig"), path.name)
+
+
+def read_user_upload(uploaded) -> list[dict[str, Any]]:
+    return parse_user_text(uploaded.read().decode("utf-8-sig"), uploaded.name)

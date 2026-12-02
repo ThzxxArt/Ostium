@@ -20,12 +20,13 @@ ostium token create ci --scope read --expires 90
 | Users | `GET/POST /users`、`GET/PATCH/DELETE /users/{id}` |
 | User actions | `POST /users/{id}/rotate`、`/reset-usage`、`GET /usage` |
 | Subscriptions | `GET /users/{id}/subscription`、`POST .../subscription/reveal`、`POST .../subscription/rotate` |
+| User data | `GET /users/export?fmt=json|csv&status=&q=`、`GET /users/{id}/traffic?days=30` |
 | Inbounds | `GET /inbounds`、`GET/PATCH /inbounds/{kind}`、`POST /inbounds/{kind}/reality-keys` |
 | Certificates | `GET /certificates`、`POST /certificates`、`POST /certificates/{id}/assign`、`DELETE` |
 | Stats | `GET /stats/overview`、`GET /stats/traffic?days=7`、`GET /stats/inbounds?days=30` |
 | Connections | `GET/DELETE /connections`、`DELETE /connections/{id}` |
 | Jobs | `GET /jobs`、`GET /jobs/{id}`、`POST /jobs/{id}/cancel` |
-| Backups | `GET/POST /backups`、`POST /backups/{id}/restore`、`DELETE` |
+| Backups | `GET/POST /backups`、`POST /backups/{id}/restore`、`POST /backups/{id}/copy`、`DELETE` |
 | Alerts | `GET /alerts`、`POST /alerts/{id}/ack` |
 | Audit | `GET /audit?action=&actor=&target=` |
 | Settings | `GET/PATCH /settings` |

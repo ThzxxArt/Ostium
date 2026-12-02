@@ -240,6 +240,24 @@ class SettingsForm(forms.Form):
         return updated
 
 
+class UserImportForm(forms.Form):
+    file = forms.FileField(label="CSV / JSON 文件", help_text="支持用户导出文件；最大 5 MiB。")
+    dry_run = forms.BooleanField(
+        label="仅预览，不写入",
+        required=False,
+        initial=True,
+        help_text="先预览将创建、跳过和错误的行；确认后再取消勾选并重新提交。",
+    )
+
+    def clean_file(self):
+        uploaded = self.cleaned_data["file"]
+        if uploaded.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("文件不能超过 5 MiB。")
+        if not uploaded.name.lower().endswith((".csv", ".json")):
+            raise forms.ValidationError("只支持 .csv 或 .json。")
+        return uploaded
+
+
 class BackupForm(forms.Form):
     password = forms.CharField(
         label="备份密码",

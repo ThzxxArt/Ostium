@@ -238,6 +238,35 @@ def test_worker_copy_retry_backoff(settings, tmp_path, monkeypatch):
 
 
 @pytest.mark.django_db
+def test_console_backup_copy_action(admin_client, settings, tmp_path, monkeypatch):
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")
+    backup = create_backup(password="a-long-backup-password", note="manual")
+    response = admin_client.post(f"/system/backups/{backup.pk}/copy/")
+    assert response.status_code == 302
+    assert AuditEvent.objects.filter(action="backup.copied", target=backup.filename).exists()
+
+
+@pytest.mark.django_db
+def test_api_backup_copy_action(api_client, settings, tmp_path, monkeypatch):
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")
+    backup = create_backup(password="a-long-backup-password", note="manual")
+    response = api_client.post(f"/api/v1/backups/{backup.id}/copy")
+    assert response.status_code == 200
+    assert AuditEvent.objects.filter(action="backup.copied", target=backup.filename).exists()
+
+
+@pytest.mark.django_db
+def test_api_backup_copy_requires_configuration(api_client, settings, tmp_path, monkeypatch):
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    monkeypatch.delenv("OSTIUM_BACKUP_COPY_COMMAND", raising=False)
+    backup = create_backup(password="a-long-backup-password", note="manual")
+    response = api_client.post(f"/api/v1/backups/{backup.id}/copy")
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
 def test_backup_overview_reports_copy_status(settings, tmp_path, monkeypatch):
     settings.OSTIUM_DATA_DIR = str(tmp_path)
     monkeypatch.setenv("OSTIUM_BACKUP_COPY_COMMAND", "/bin/true {file}")

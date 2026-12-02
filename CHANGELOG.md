@@ -3,6 +3,23 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.24 — 2026-12-02
+
+### Added
+
+- Console user import page with CSV/JSON upload, dry-run preview and result
+  summary.
+- Backup detail page "复制到异地" action when
+  `OSTIUM_BACKUP_COPY_COMMAND` is configured.
+- API `GET /api/v1/users/export?fmt=csv|json` with status/query filters.
+- API `GET /api/v1/users/{id}/traffic?days=30`.
+- API `POST /api/v1/backups/{id}/copy`.
+
+### Fixed
+
+- User import validation is shared between CLI and console so both apply the
+  same quota/cycle/expiry/name rules.
+
 ## 0.2.23 — 2026-12-02
 
 ### Added

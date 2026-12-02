@@ -1,0 +1,91 @@
+{% extends "console/base.html" %}
+{% load ostium_ui %}
+{% block title %}导入用户{% endblock %}
+{% block breadcrumb %}用户 / 导入{% endblock %}
+{% block page_header %}
+    <div class="page-head">
+        <div>
+            <div class="page-eyebrow">{% icon "upload" "w-3.5 h-3.5" %} Bulk import</div>
+            <h1 class="page-title">导入用户</h1>
+            <p class="page-desc">从 CSV / JSON 导出文件批量创建用户。已有用户名会跳过，新用户会生成独立凭据。</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="{% url 'console:users' %}">{% icon "arrow-left" %} 返回用户</a>
+        </div>
+    </div>
+{% endblock %}
+{% block content %}
+    <div class="grid grid--12">
+        <section class="panel span-5">
+            <div class="panel-head"><div class="panel-title">{% icon "upload" %} 选择文件</div></div>
+            <form method="post" enctype="multipart/form-data" class="panel-body">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="alert-banner alert-banner--danger">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="field">
+                    <label for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>
+                    {{ form.file }}
+                    {{ form.file.errors }}
+                    <span class="helptext">{{ form.file.help_text }}</span>
+                </div>
+                <div class="field mt-3">
+                    <label class="checkbox-row" for="{{ form.dry_run.id_for_label }}">
+                        {{ form.dry_run }} <span>{{ form.dry_run.label }}</span>
+                    </label>
+                    {{ form.dry_run.errors }}
+                    <span class="helptext">{{ form.dry_run.help_text }}</span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn--primary" type="submit">{% icon "upload" %} 读取并预览</button>
+                </div>
+            </form>
+        </section>
+        <section class="panel span-7">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "check" %} 导入结果</div>
+                {% if outcome %}
+                    <span class="badge {% if outcome.errors %}badge--warning{% else %}badge--success{% endif %}">
+                        {% if outcome.dry_run %}预览{% else %}已执行{% endif %}
+                    </span>
+                {% endif %}
+            </div>
+            <div class="panel-body">
+                {% if outcome %}
+                    <div class="detail-list">
+                        <div class="detail-item">
+                            <div class="meta-label">将创建 / 已创建</div>
+                            <div class="meta-value">{{ outcome.created }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">跳过已有</div>
+                            <div class="meta-value">{{ outcome.skipped }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">错误</div>
+                            <div class="meta-value">{{ outcome.errors|length }}</div>
+                        </div>
+                    </div>
+                    {% if outcome.errors %}
+                        <div class="alert-banner alert-banner--danger mt-3">
+                            {% icon "alert" %}
+                            <div>
+                                <strong>部分行未导入：</strong>
+                                <ul style="margin:6px 0 0;padding-left:18px">
+                                    {% for error in outcome.errors|slice:":20" %}<li>{{ error }}</li>{% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% if outcome.dry_run %}
+                        <p class="helptext mt-3">当前只是预览，未写入数据库。取消「仅预览」后重新提交即可执行。</p>
+                    {% endif %}
+                {% else %}
+                    <div class="empty-state" style="padding:30px 16px">
+                        <span class="empty-icon">{% icon "upload" %}</span>
+                        <div class="empty-title">等待文件</div>
+                        <div class="empty-copy">建议先勾选「仅预览」，确认跳过和错误数量后再正式导入。</div>
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from constance import config as runtime_config
 from django.db.models import Sum
+from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -21,8 +22,9 @@ from ostium.engine.clash import ClashClient, ClashError
 from ostium.engine.runtime import read_usage
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import acknowledge_alert, record_audit
+from ostium.operations.user_data import render_user_export, traffic_rows
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
-from ostium.proxy.services import mark_dirty
+from ostium.proxy.services import filter_users, mark_dirty
 
 from .serializers import (
     AlertSerializer,
@@ -121,6 +123,43 @@ class UserViewSet(viewsets.ModelViewSet):
         user.rotate_subscription_token()
         record_audit(action="subscription.rotated", request=request, target=user.name)
         return Response(subscription_payload(user, request, reveal=True))
+
+    @action(detail=False, methods=["get"], url_path="export")
+    def export_users(self, request):
+        fmt = request.query_params.get("fmt", "json")
+        if fmt not in {"csv", "json"}:
+            return Response({"detail": "fmt must be csv or json."}, status=status.HTTP_400_BAD_REQUEST)
+        queryset = filter_users(
+            self.get_queryset(),
+            query=request.query_params.get("q", "").strip(),
+            status=request.query_params.get("status", "all"),
+        )
+        users = list(queryset)
+        body, content_type = render_user_export(users, fmt)
+        record_audit(
+            action="user.exported",
+            request=request,
+            detail={"format": fmt, "count": len(users), "source": "api"},
+        )
+        response = HttpResponse(body, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="ostium-users.{fmt}"'
+        return response
+
+    @action(detail=True, methods=["get"])
+    def traffic(self, request, id=None):
+        user = self.get_object()
+        try:
+            days = min(365, max(1, int(request.query_params.get("days", 30))))
+        except ValueError:
+            days = 30
+        rows = traffic_rows(user, days)
+        record_audit(
+            action="user.traffic_exported",
+            request=request,
+            target=user.name,
+            detail={"days": days, "rows": len(rows), "source": "api"},
+        )
+        return Response({"user": user.name, "days": days, "rows": rows})
 
 
 class InboundViewSet(
@@ -410,6 +449,21 @@ class BackupViewSet(
             },
         )
         return Response(result)
+
+    @action(detail=True, methods=["post"])
+    def copy(self, request, pk=None):
+        from ostium.operations.backup import backup_file_path, run_backup_copy
+
+        backup = self.get_object()
+        result = run_backup_copy(backup_file_path(backup.filename), actor=_actor(request), request=request)
+        if not result.configured:
+            return Response(
+                {"detail": "OSTIUM_BACKUP_COPY_COMMAND is not configured."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not result.ok:
+            return Response({"detail": result.detail}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": result.detail, "returncode": result.returncode})
 
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):

@@ -10,6 +10,7 @@
             <p class="page-desc">创建、停用、轮换凭据与查看每个人的用量。所有变更都会自动触发核心配置更新。</p>
         </div>
         <div class="page-actions">
+            <a class="btn" href="{% url 'console:user_import' %}">{% icon "upload" %} 导入</a>
             <a class="btn"
                href="{% url 'console:users_export' %}?format=csv&amp;status={{ status }}&amp;q={{ query|urlencode }}">{% icon "download" %} CSV</a>
             <a class="btn"

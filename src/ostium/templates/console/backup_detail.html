@@ -11,6 +11,10 @@
         </div>
         <div class="page-actions">
             <a class="btn" href="{% url 'console:system' %}">{% icon "arrow-left" %} 返回系统</a>
+            <form method="post" action="{% url 'console:backup_copy' backup.pk %}">
+                {% csrf_token %}
+                <button class="btn" type="submit">{% icon "upload" %} 复制到异地</button>
+            </form>
             <a class="btn btn--primary"
                href="{% url 'console:backup_download' backup.pk %}">{% icon "download" %} 下载 .ostb</a>
         </div>

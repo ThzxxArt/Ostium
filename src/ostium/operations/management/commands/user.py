@@ -17,6 +17,7 @@ from ostium.operations.user_data import (
     render_user_export,
     traffic_rows,
 )
+from ostium.operations.user_import import import_user_rows
 from ostium.proxy.models import ProxyUser, validate_user_name
 from ostium.proxy.services import create_proxy_user, filter_users, parse_size
 from ostium.subscriptions.services import masked_token, subscription_links
@@ -314,73 +315,23 @@ class Command(BaseCommand):
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             raise CommandError(f"Could not read import file: {exc}") from exc
 
-        created = 0
-        skipped = 0
-        errors: list[str] = []
-        for index, row in enumerate(rows, start=1):
-            raw_name = str(row.get("name") or "").strip()
-            if not raw_name:
-                errors.append(f"row {index}: missing name")
-                continue
-            try:
-                name = validate_user_name(raw_name)
-            except ValidationError as exc:
-                errors.append(f"{raw_name}: {'; '.join(exc.messages)}")
-                continue
-            if ProxyUser.objects.filter(name=name).exists():
-                skipped += 1
-                continue
-            try:
-                quota_raw = row.get("quota_bytes")
-                if quota_raw is None or str(quota_raw).strip() == "":
-                    quota_raw = row.get("quota", "0")
-                quota = parse_size(int(quota_raw) if str(quota_raw).isdigit() else str(quota_raw))
-                cycle = str(row.get("quota_cycle") or row.get("cycle") or ProxyUser.QuotaCycle.TOTAL)
-                if cycle not in ProxyUser.QuotaCycle.values:
-                    raise ValueError(f"invalid quota cycle: {cycle}")
-                expires = _datetime(str(row.get("expires_at") or row.get("expires") or ""))
-                if expires is not None and expires <= timezone.now():
-                    raise ValueError("expiry must be in the future")
-                enabled = self._bool(row.get("enabled", True))
-                note = str(row.get("note") or "")[:200]
-            except (ValueError, TypeError) as exc:
-                errors.append(f"{name}: {exc}")
-                continue
-            if options["dry_run"]:
-                created += 1
-                continue
-            create_proxy_user(
-                name,
-                quota_bytes=quota,
-                quota_cycle=cycle,
-                expires_at=expires,
-                note=note,
-                enabled=enabled,
-            )
-            created += 1
-
-        summary = f"Created {created}, skipped existing {skipped}, errors {len(errors)}."
-        self.stdout.write(self.style.SUCCESS(summary) if not errors else summary)
-        for error in errors[:20]:
+        outcome = import_user_rows(rows, dry_run=options["dry_run"])
+        summary = f"Created {outcome.created}, skipped existing {outcome.skipped}, errors {len(outcome.errors)}."
+        self.stdout.write(self.style.SUCCESS(summary) if not outcome.errors else summary)
+        for error in outcome.errors[:20]:
             self.stdout.write(f"  error: {error}")
         if not options["dry_run"]:
             record_audit(
                 action="user.imported",
-                detail={"created": created, "skipped": skipped, "errors": len(errors), "source": "cli"},
+                detail={
+                    "created": outcome.created,
+                    "skipped": outcome.skipped,
+                    "errors": len(outcome.errors),
+                    "source": "cli",
+                },
             )
-        if errors:
+        if outcome.errors:
             raise CommandError("Some users could not be imported; see the errors above.")
-
-    @staticmethod
-    def _bool(value) -> bool:
-        if isinstance(value, bool):
-            return value
-        text = str(value).strip().lower()
-        if text in {"", "1", "true", "yes", "on"}:
-            return True
-        if text in {"0", "false", "no", "off"}:
-            return False
-        raise ValueError(f"invalid enabled value: {value}")
 
     def _bulk(self, options):
         now = timezone.now()

@@ -124,7 +124,8 @@
 - **日志**：终端质感、级别 chip、过滤、下载。
 - **任务 / 系统 / 设置 / 审计**：完整运维闭环。
 - **API 密钥**：控制台签发/撤销 scoped key，明文只显示一次。
-- **用户批量**：CSV/JSON 导入导出；CLI 按状态批量启用、停用、重置或删除。
+- **用户批量**：控制台 CSV/JSON 导入预览与执行；CLI 按状态批量启用、停用、重置或删除。
+- **管理面/API 对齐**：备份立即复制、用户导出、用户流量导出均可在 API 调用。
 
 ---
 
@@ -378,7 +379,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.23`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.24`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -751,6 +752,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.23 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.24 · Made for the quiet corner of the internet.</sub>
 
 </div>

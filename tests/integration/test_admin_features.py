@@ -7,6 +7,7 @@ import json
 from datetime import timedelta
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
@@ -64,6 +65,32 @@ def test_user_export_cli_json(admin_user, tmp_path):
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload[0]["name"] == "alice"
     assert "token" not in payload[0]
+
+
+@pytest.mark.django_db
+def test_user_import_console_preview_and_execute(admin_client):
+    content = b"name,enabled,quota,quota_cycle,expires_at,note\nconsole-user,true,1G,total,,console import\n"
+    upload = SimpleUploadedFile("users.csv", content, content_type="text/csv")
+    response = admin_client.post("/users/import/", {"file": upload, "dry_run": "on"})
+    assert response.status_code == 200
+    assert response.context["outcome"].created == 1
+    assert response.context["outcome"].dry_run is True
+    assert not ProxyUser.objects.filter(name="console-user").exists()
+
+    upload = SimpleUploadedFile("users.csv", content, content_type="text/csv")
+    response = admin_client.post("/users/import/", {"file": upload})
+    assert response.status_code == 200
+    assert response.context["outcome"].created == 1
+    assert ProxyUser.objects.filter(name="console-user", note="console import").exists()
+    assert AuditEvent.objects.filter(action="user.imported", detail__source="console").exists()
+
+
+@pytest.mark.django_db
+def test_user_import_console_rejects_bad_file(admin_client):
+    upload = SimpleUploadedFile("users.txt", b"name\nx\n", content_type="text/plain")
+    response = admin_client.post("/users/import/", {"file": upload})
+    assert response.status_code == 200
+    assert b".csv" in response.content
 
 
 @pytest.mark.django_db

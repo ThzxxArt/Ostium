@@ -155,6 +155,7 @@ def test_all_console_pages_no_overflow_and_axe(page, live_server, browser_user):
         ("dashboard", "/"),
         ("users", "/users/"),
         ("user-create", "/users/new/"),
+        ("user-import", "/users/import/"),
         ("user-detail", f"/users/{alice.pk}/"),
         ("subscription-check", f"/users/{alice.pk}/subscription-check/"),
         ("subscriptions", "/subscriptions/"),
