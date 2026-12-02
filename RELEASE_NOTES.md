@@ -25,6 +25,18 @@ UI 8 passed
 ruff / format / mypy / djlint / shellcheck passed
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.23, revision 41/41
+pre-upgrade backup created automatically
+ostium stats --days 1: all four inbounds and top user shown
+user traffic export: 5 CSV rows
+today inbound rows: vless / trojan / hysteria2 / shadowsocks
+```
+
 ## Install
 
 ```bash

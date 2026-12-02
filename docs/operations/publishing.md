@@ -11,8 +11,11 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.23/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.23` / `:latest`
+- GHCR digest：`sha256:a85801404973c6ae90d74db4573483044450c73f20278ae56e9d58ae35d02fdc`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.23
 - tag：`v0.2.23`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，`ostium stats`、用户流量导出和线路占比数据实测可用
 
 本版补充统计闭环：仪表盘线路占比、`ostium stats`、用户流量 CSV/JSON 导出，
 并让线路流量历史跟随 `traffic_retention_days` 清理。
