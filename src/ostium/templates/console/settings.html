@@ -101,6 +101,14 @@
                             {% endif %}
                         {% endwith %}
                     {% endfor %}
+                    <div class="full form-actions" style="margin-top:0">
+                        <span class="helptext">使用已保存的 URL 与密钥发送一次测试请求。</span>
+                        <button class="btn btn--sm"
+                                type="submit"
+                                name="action"
+                                value="test_webhook"
+                                formnovalidate>{% icon "bell" %} 发送测试 Webhook</button>
+                    </div>
                 </div>
             </section>
             <section class="panel settings-section" id="maintenance">

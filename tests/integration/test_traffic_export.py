@@ -30,6 +30,18 @@ def test_stats_command_json():
 
 
 @pytest.mark.django_db
+def test_stats_top_users_use_total_traffic():
+    alice, _ = create_proxy_user("alice")
+    bob, _ = create_proxy_user("bob")
+    TrafficDaily.objects.create(user=alice, day=date.today(), uplink=100, downlink=0)
+    TrafficDaily.objects.create(user=bob, day=date.today(), uplink=10, downlink=100)
+    out = io.StringIO()
+    call_command("stats", "--days", "1", "--json", stdout=out)
+    payload = json.loads(out.getvalue())
+    assert payload["top_users"][0]["user__name"] == "bob"
+
+
+@pytest.mark.django_db
 def test_stats_command_text():
     create_proxy_user("alice")
     out = io.StringIO()

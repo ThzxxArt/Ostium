@@ -77,6 +77,10 @@ backup.restored         正式恢复完成
 backup.copied           异地复制命令执行成功
 backup.copy_failed      异地复制命令执行失败
 backup.failed           自动备份或恢复前快照失败
+webhook.sent            Webhook 告警发送成功
+webhook.failed          Webhook 告警发送失败
+webhook.tested          设置页测试 Webhook 已执行
+certificate.renewed     cert renew 已执行
 ```
 
 `backup.downloaded`、`backup.verified`、`backup.verify_failed` 由控制台/API

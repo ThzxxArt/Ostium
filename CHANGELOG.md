@@ -3,6 +3,19 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.25 — 2026-12-02
+
+### Added
+
+- Settings page "发送测试 Webhook" button; test result writes `webhook.tested`.
+- `ostium cert renew [--dry-run]` root-only certbot wrapper with post-renew sync.
+- API-key table shows the last used IP.
+- Webhook delivery audit events `webhook.sent` / `webhook.failed`.
+
+### Fixed
+
+- `ostium stats` top users are ranked by total traffic, not uplink only.
+
 ## 0.2.24 — 2026-12-02
 
 ### Added

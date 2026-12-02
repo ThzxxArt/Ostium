@@ -67,6 +67,18 @@ ostium cert status --json
 Docker 或非 systemd 环境无法读取 timer，会显示“systemd 不可用”，需要由外部
 cron/证书管理器负责续期。
 
+## 手动续期
+
+```bash
+sudo /opt/ostium/venv/bin/ostium cert renew --dry-run
+sudo /opt/ostium/venv/bin/ostium cert renew
+```
+
+- 必须 root 运行，certbot 才能绑定 80 并更新证书；
+- 成功后会执行 `cert sync`；
+- `--dry-run` 不写入证书；
+- 生产环境仍建议由 `certbot.timer` 自动续期，本命令用于验证或手动补救。
+
 ## 到期
 
 - ≤30 天：总览与证书页告警。

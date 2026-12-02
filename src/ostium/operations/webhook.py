@@ -117,6 +117,21 @@ def alert_payload(alert) -> dict[str, Any]:
     }
 
 
+def test_webhook(url: str, secret: str) -> bool:
+    """Send one small test payload with a single attempt."""
+
+    return deliver_webhook(
+        url,
+        secret,
+        {
+            "event": "test",
+            "message": "Ostium webhook test",
+            "sent_at": timezone.now().isoformat(),
+        },
+        attempts=1,
+    )
+
+
 def notify_alert(alert, *, background: bool = True) -> None:
     """Send an alert webhook if configured. Never blocks the caller."""
 
@@ -132,10 +147,21 @@ def notify_alert(alert, *, background: bool = True) -> None:
     payload = alert_payload(alert)
 
     def run() -> None:
+        delivered = False
         try:
-            deliver_webhook(url, secret, payload)
+            delivered = deliver_webhook(url, secret, payload)
         except Exception:
             logger.exception("webhook delivery failed")
+        try:
+            from .services import record_audit
+
+            record_audit(
+                action="webhook.sent" if delivered else "webhook.failed",
+                target=alert.code,
+                detail={"fingerprint": alert.fingerprint, "level": alert.level},
+            )
+        except Exception:
+            logger.exception("webhook audit failed")
 
     if background:
         threading.Thread(target=run, name="ostium-webhook", daemon=True).start()
@@ -149,5 +175,6 @@ __all__ = [
     "deliver_webhook",
     "notify_alert",
     "sign_payload",
+    "test_webhook",
     "validate_webhook_url",
 ]

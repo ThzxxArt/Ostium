@@ -60,6 +60,8 @@ ostium cert sync --dir /etc/letsencrypt/live
 ostium cert self-signed --domain test.local --days 365
 ostium cert list
 ostium cert status --json
+ostium cert renew --dry-run    # 需要 root
+ostium cert renew              # 需要 root
 ostium cert delete test.local
 ```
 

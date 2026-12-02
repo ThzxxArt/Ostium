@@ -48,8 +48,12 @@ class Command(BaseCommand):
             TrafficDaily.objects.filter(day__gte=start)
             .values("user__name")
             .annotate(uplink=Sum("uplink"), downlink=Sum("downlink"))
-            .order_by("-uplink", "-downlink")[:5]
         )
+        top_users.sort(
+            key=lambda row: (row["uplink"] or 0) + (row["downlink"] or 0),
+            reverse=True,
+        )
+        top_users = top_users[:5]
         payload = {
             "days": days,
             "start": start.isoformat(),

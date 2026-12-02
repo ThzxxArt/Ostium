@@ -982,6 +982,32 @@ def settings_view(request):
                 messages.success(request, "自动备份密码已保存到服务器密码文件。")
                 return redirect("console:settings")
         form = SettingsForm()
+    elif request.method == "POST" and request.POST.get("action") == "test_webhook":
+        from constance import config
+
+        from ostium.operations.webhook import WebhookError, test_webhook
+
+        url = (config.webhook_url or "").strip()
+        secret = (config.webhook_secret or "").strip()
+        if not url or not secret:
+            messages.warning(request, "请先保存 Webhook URL 与密钥，再发送测试。")
+        else:
+            try:
+                delivered = test_webhook(url, secret)
+            except WebhookError as exc:
+                messages.error(request, f"Webhook 配置无效：{exc}")
+                delivered = False
+            else:
+                if delivered:
+                    messages.success(request, "测试 Webhook 已发送成功。")
+                else:
+                    messages.error(request, "测试 Webhook 发送失败，请检查目标服务。")
+            record_audit(
+                action="webhook.tested",
+                request=request,
+                detail={"delivered": delivered},
+            )
+        return redirect(reverse("console:settings") + "#notifications")
     elif request.method == "POST" and request.POST.get("action") == "clear_backup_password":
         if backup_source == "env":
             messages.error(request, "自动备份密码由 OSTIUM_BACKUP_PASSWORD 环境变量管理，页面不能清除。")

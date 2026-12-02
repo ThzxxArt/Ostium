@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -15,6 +18,7 @@ from ostium.certificates.services import (
     sync_directory,
 )
 from ostium.operations.certificate_status import certificate_status
+from ostium.operations.services import record_audit
 
 
 class Command(BaseCommand):
@@ -25,6 +29,8 @@ class Command(BaseCommand):
         sub.add_parser("list", help="List certificates.")
         status = sub.add_parser("status", help="Show certbot, Caddy and inventory status.")
         status.add_argument("--json", action="store_true")
+        renew = sub.add_parser("renew", help="Run certbot renew (requires root).")
+        renew.add_argument("--dry-run", action="store_true")
 
         imp = sub.add_parser("import", help="Import a certificate and key.")
         imp.add_argument("--domain", required=True)
@@ -67,6 +73,42 @@ class Command(BaseCommand):
             f"Line certificates: {inventory['total']} total, "
             f"{inventory['expiring_30d']} expiring within 30 days, {inventory['expired']} expired."
         )
+
+    def _renew(self, options):
+        if os.geteuid() != 0:
+            raise CommandError("cert renew must run as root so certbot can bind :80 and update files.")
+        certbot = shutil.which("certbot")
+        if not certbot:
+            raise CommandError("certbot is not installed.")
+        argv = [certbot, "renew", "--non-interactive"]
+        if options["dry_run"]:
+            argv.append("--dry-run")
+        try:
+            completed = subprocess.run(
+                argv,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise CommandError(f"certbot renew could not run: {exc}") from exc
+        if completed.returncode != 0:
+            tail = (completed.stderr or completed.stdout or "").strip().splitlines()[-1:]
+            detail = tail[0] if tail else "no output"
+            raise CommandError(f"certbot renew failed (exit {completed.returncode}): {detail}")
+        if not options["dry_run"]:
+            try:
+                certificates = sync_directory(Path("/etc/letsencrypt/live"))
+            except Exception as exc:
+                self.stdout.write(self.style.WARNING(f"certbot renew succeeded but sync failed: {exc}"))
+            else:
+                self.stdout.write(self.style.SUCCESS(f"Synced {len(certificates)} certificate(s)."))
+        record_audit(
+            action="certificate.renewed",
+            detail={"dry_run": bool(options["dry_run"]), "source": "cli"},
+        )
+        self.stdout.write(self.style.SUCCESS("certbot renew completed."))
 
     def _import(self, options):
         cert_file = Path(options["cert"])

@@ -45,6 +45,15 @@ def test_api_keys_unknown_action(admin_client):
 
 
 @pytest.mark.django_db
+def test_api_keys_page_shows_last_used_ip(admin_client, admin_user):
+    key, _ = ApiKey.objects.create_key(name="monitor", scope="read", created_by=admin_user)
+    ApiKey.objects.filter(pk=key.pk).update(last_used_ip="203.0.113.7")
+    response = admin_client.get("/api-keys/")
+    assert response.status_code == 200
+    assert "203.0.113.7" in response.content.decode()
+
+
+@pytest.mark.django_db
 def test_user_export_console_and_audit(admin_client):
     user, token = create_proxy_user("alice", quota_bytes=1024**3)
     response = admin_client.get("/users/export/?format=csv")

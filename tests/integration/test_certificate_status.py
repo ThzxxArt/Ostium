@@ -11,7 +11,7 @@ from django.core.management import call_command
 
 from ostium.operations import certificate_status as status_module
 from ostium.operations.certificate_status import certbot_timer_status, certificate_status
-from ostium.operations.models import Alert
+from ostium.operations.models import Alert, AuditEvent
 
 
 def test_certbot_timer_active(monkeypatch):
@@ -118,6 +118,65 @@ def test_worker_alerts_for_entrypoint_certificate_expiry(monkeypatch):
     )
     worker._check_entrypoint()
     assert Alert.objects.get(code="entrypoint_certificate_expiring").resolved_at is not None
+
+
+@pytest.mark.django_db
+def test_cert_renew_requires_root(monkeypatch):
+    monkeypatch.setattr("ostium.operations.management.commands.cert.os.geteuid", lambda: 1000)
+    with pytest.raises(Exception, match="root"):
+        call_command("cert", "renew", stdout=io.StringIO())
+
+
+@pytest.mark.django_db
+def test_cert_renew_dry_run(monkeypatch):
+    import ostium.operations.management.commands.cert as cert_module
+
+    calls = []
+    monkeypatch.setattr(cert_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(cert_module.shutil, "which", lambda name: "/usr/bin/certbot")
+    monkeypatch.setattr(
+        cert_module.subprocess,
+        "run",
+        lambda argv, **kwargs: calls.append(argv) or SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    out = io.StringIO()
+    call_command("cert", "renew", "--dry-run", stdout=out)
+    assert "--dry-run" in calls[0]
+    assert "certbot renew completed" in out.getvalue()
+    assert AuditEvent.objects.filter(action="certificate.renewed", detail__dry_run=True).exists()
+
+
+@pytest.mark.django_db
+def test_cert_renew_syncs_after_success(monkeypatch):
+    import ostium.operations.management.commands.cert as cert_module
+
+    monkeypatch.setattr(cert_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(cert_module.shutil, "which", lambda name: "/usr/bin/certbot")
+    monkeypatch.setattr(
+        cert_module.subprocess,
+        "run",
+        lambda argv, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    monkeypatch.setattr(cert_module, "sync_directory", lambda path: [])
+    out = io.StringIO()
+    call_command("cert", "renew", stdout=out)
+    assert "Synced 0 certificate(s)" in out.getvalue()
+    assert AuditEvent.objects.filter(action="certificate.renewed", detail__dry_run=False).exists()
+
+
+@pytest.mark.django_db
+def test_cert_renew_failure(monkeypatch):
+    import ostium.operations.management.commands.cert as cert_module
+
+    monkeypatch.setattr(cert_module.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(cert_module.shutil, "which", lambda name: "/usr/bin/certbot")
+    monkeypatch.setattr(
+        cert_module.subprocess,
+        "run",
+        lambda argv, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="renew failed\n"),
+    )
+    with pytest.raises(Exception, match="renew failed"):
+        call_command("cert", "renew", stdout=io.StringIO())
 
 
 @pytest.mark.django_db
