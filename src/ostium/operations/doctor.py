@@ -43,8 +43,62 @@ def _kernel_udp_buffer(name: str) -> int | None:
         return None
 
 
-def run_doctor() -> list[dict]:
+def _entrypoint_checks(entrypoint: dict) -> list[Check]:
+    if not entrypoint.get("configured"):
+        return [
+            Check(
+                "Public console",
+                "pass",
+                "public_base_url is not configured; assuming an SSH tunnel or loopback-only console.",
+            )
+        ]
+    local = entrypoint.get("local") or {}
+    public = entrypoint.get("public") or {}
+    checks = [
+        Check(
+            "Caddy TLS",
+            "pass" if local.get("ok") else "fail",
+            str(local.get("detail", "No local TLS result.")),
+            "Check caddy.service and /etc/caddy/Caddyfile; Caddy must listen on 8443.",
+        ),
+        Check(
+            "Public console",
+            "pass" if public.get("ok") else "fail",
+            str(public.get("detail", "No public HTTPS result.")),
+            "Check DNS, the cloud firewall for TCP 8443 and the public_base_url setting.",
+        ),
+    ]
+    days = local.get("cert_days")
+    if days is not None:
+        if days <= 0:
+            checks.append(
+                Check(
+                    "Entrypoint certificate",
+                    "fail",
+                    f"The Caddy certificate has expired ({days} days).",
+                    "Renew the certificate and reload/restart Caddy.",
+                )
+            )
+        elif days <= 14:
+            checks.append(
+                Check(
+                    "Entrypoint certificate",
+                    "warn",
+                    f"The Caddy certificate expires in {days} days.",
+                    "Check certbot.timer and the Caddy certificate paths.",
+                )
+            )
+        else:
+            checks.append(Check("Entrypoint certificate", "pass", f"The Caddy certificate is valid for {days} days."))
+    return checks
+
+
+def run_doctor(*, entrypoint: dict | None = None) -> list[dict]:
     checks: list[Check] = []
+    if entrypoint is None:
+        from .entrypoint import entrypoint_status
+
+        entrypoint = entrypoint_status()
 
     try:
         with connection.cursor() as cursor:
@@ -153,6 +207,8 @@ def run_doctor() -> list[dict]:
             "Start ostium-web.service; the API/UI bind to loopback by default.",
         )
     )
+
+    checks.extend(_entrypoint_checks(entrypoint))
 
     if doh_available("https://1.1.1.1/dns-query"):
         checks.append(Check("DoH", "pass", "1.1.1.1 DNS-over-HTTPS is reachable."))

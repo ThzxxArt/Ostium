@@ -40,6 +40,7 @@ class Worker:
         self.backoff_attempt = 0
         self.next_retry_at: float | None = None
         self.failed_revision: int | None = None
+        self.entrypoint_failures = 0
         self.last_flush = 0.0
 
     # -- lifecycle -------------------------------------------------------------
@@ -359,9 +360,56 @@ class Worker:
     def _maintenance(self) -> None:
         self._check_certificates()
         self._check_disk()
+        self._check_entrypoint()
         self._check_inbounds()
         self._retention()
         self._maybe_backup()
+
+    def _check_entrypoint(self) -> None:
+        """Alert when Caddy or the public HTTPS path stops answering."""
+
+        from ostium.operations.entrypoint import entrypoint_status
+
+        try:
+            status = entrypoint_status(force=True)
+        except Exception as exc:
+            logger.exception("entrypoint check failed")
+            status = {
+                "configured": True,
+                "ok": False,
+                "local": {"ok": False, "detail": str(exc)[:300]},
+                "public": {"ok": False, "detail": ""},
+            }
+        if not status.get("configured"):
+            self.entrypoint_failures = 0
+            resolve_alert("entrypoint_unhealthy")
+            return
+        if status.get("ok"):
+            self.entrypoint_failures = 0
+            resolve_alert("entrypoint_unhealthy")
+            return
+
+        self.entrypoint_failures += 1
+        if self.entrypoint_failures < 2:
+            return
+        local = status.get("local") or {}
+        public = status.get("public") or {}
+        problems = []
+        if not local.get("ok"):
+            problems.append(f"local TLS: {local.get('detail', 'unknown error')}")
+        if not public.get("ok"):
+            problems.append(f"public HTTPS: {public.get('detail', 'unknown error')}")
+        message = "Console/subscription entrypoint check failed: " + "; ".join(problems)
+        raise_alert(
+            code="entrypoint_unhealthy",
+            level="critical",
+            message=message[:500],
+            fingerprint="entrypoint_unhealthy",
+            detail={
+                "local": str(local.get("detail", ""))[:300],
+                "public": str(public.get("detail", ""))[:300],
+            },
+        )
 
     def _check_inbounds(self) -> None:
         state = RuntimeState.load()

@@ -2,7 +2,7 @@
 # Ostium Server installer for Linux + systemd.
 set -euo pipefail
 
-VERSION="0.2.15"
+VERSION="0.2.16"
 RELEASE_VERSION="${OSTIUM_RELEASE_VERSION:-$VERSION}"
 SINGBOX_VERSION="1.14.4"
 SINGBOX_TAGS="with_quic,with_utls,with_clash_api,with_v2ray_api,badlinkname,tfogo_checklinkname0"
@@ -43,7 +43,7 @@ Options:
   --domain DOMAIN      Public hostname; configures Caddy and subscription URLs
   --with-caddy         Install and configure Caddy on 8443
   --no-service         Prepare files but do not enable systemd units
-  --version VERSION    Release version to install (default: 0.2.15)
+  --version VERSION    Release version to install (default: 0.2.16)
   --from-source        Build/install from source instead of release assets
   --wheel PATH         Install a specific wheel
   --pypi               Install ostium-ctl from PyPI (requires a published release)
@@ -527,6 +527,11 @@ health_check() {
   for _ in $(seq 1 30); do
     if curl -fsS http://127.0.0.1:8000/healthz >/dev/null 2>&1; then
       log "Management plane is healthy"
+      if run_as_ostium "$PREFIX/venv/bin/ostium" entrypoint check >/dev/null 2>&1; then
+        log "Console entrypoint check passed"
+      else
+        warn "Console entrypoint check failed; run: sudo -u ostium /usr/local/bin/ostium entrypoint check"
+      fi
       return 0
     fi
     sleep 2

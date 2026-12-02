@@ -52,6 +52,75 @@
         </div>
     </div>
     <div class="grid grid--12 mt-6">
+        <section class="panel span-12" id="entrypoint-status">
+            <div class="panel-head">
+                <div class="panel-title">{% icon "globe" %} 入口状态</div>
+                {% if not entrypoint.configured %}
+                    <span class="badge">未配置公网地址</span>
+                {% elif entrypoint.ok %}
+                    <span class="badge badge--success">服务器侧正常</span>
+                {% else %}
+                    <span class="badge badge--danger">入口异常</span>
+                {% endif %}
+            </div>
+            <div class="panel-body stack">
+                {% if not entrypoint.configured %}
+                    <div class="alert-banner alert-banner--info">
+                        {% icon "info" %}
+                        <div>未设置 <code class="mono">public_base_url</code>，按 SSH 隧道或仅回环访问处理，不执行公网入口探测。</div>
+                    </div>
+                {% else %}
+                    <div class="detail-list">
+                        <div class="detail-item">
+                            <div class="meta-label">公开地址</div>
+                            <div class="meta-value cell-mono">{{ entrypoint.base_url }}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">Caddy TLS（本机回环）</div>
+                            <div class="meta-value">
+                                <span class="badge {% if entrypoint.local.ok %}badge--success{% else %}badge--danger{% endif %}">
+                                    {% if entrypoint.local.ok %}PASS{% else %}FAIL{% endif %}
+                                </span>
+                                <div class="muted text-xs mt-1">{{ entrypoint.local.detail|truncatechars:140 }}</div>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">公网 HTTPS</div>
+                            <div class="meta-value">
+                                <span class="badge {% if entrypoint.public.ok %}badge--success{% else %}badge--danger{% endif %}">
+                                    {% if entrypoint.public.ok %}PASS{% else %}FAIL{% endif %}
+                                </span>
+                                <div class="muted text-xs mt-1">{{ entrypoint.public.detail|truncatechars:140 }}</div>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="meta-label">入口证书</div>
+                            <div class="meta-value">
+                                {% if entrypoint.local.cert_days is not None %}
+                                    {{ entrypoint.local.cert_days }} 天后到期
+                                {% else %}
+                                    未读取到证书
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% if not entrypoint.ok %}
+                        <div class="alert-banner alert-banner--warning">
+                            {% icon "alert" %}
+                            <div>
+                                服务器侧入口检查失败。网页和订阅共用 Caddy 8443，请先运行
+                                <code class="mono">sudo -u ostium ostium entrypoint check</code>
+                                查看具体失败项，再检查 Caddy、DNS、云防火墙和本地代理链路。
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="helptext">
+                            这里通过公网域名和 TLS 实际访问 <code class="mono">/healthz</code>。如果这里 PASS 但你本地仍打不开，问题在本地 DNS、Clash/TUN 路由或运营商链路，不在服务端入口。
+                        </p>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </section>
         <section class="panel span-12" id="backup-status">
             <div class="panel-head">
                 <div class="panel-title">{% icon "database" %} 备份状态</div>

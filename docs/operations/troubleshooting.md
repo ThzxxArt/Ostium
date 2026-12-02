@@ -4,16 +4,49 @@
 
 ```bash
 ostium doctor
+ostium entrypoint check
 ostium status
 curl -s http://127.0.0.1:8000/readyz | python -m json.tool
 ```
 
 ## 控制台打不开
 
+先分清是服务端入口问题，还是本地网络问题：
+
+```bash
+sudo -u ostium ostium entrypoint check
+```
+
+它会检查：
+
+- `public_base_url` 是否配置为 HTTPS；
+- Caddy 是否在 `127.0.0.1:8443` 上用正确 SNI 和证书响应；
+- 公网域名、DNS、TLS 和 `/healthz` 是否返回 200；
+- 入口证书剩余天数。
+
+如果这里通过，但你本地浏览器打不开：
+
+- 确认地址带端口：`https://vpn.ostium.cn:8443/`，443 是 sing-box 代理端口；
+- Clash 切「直连」或临时关闭 TUN，再打开网页；
+- 换手机热点，排除本地 DNS / 运营商 / 代理链路；
+- 清浏览器 DNS 缓存或换无痕窗口。
+
+服务端排查：
+
 - 确认 `ostium-web` 正在运行：`systemctl status ostium-web`。
 - 管理面只监听 `127.0.0.1:8000`；公网请用 Caddy 或 SSH 隧道。
 - 检查 `ALLOWED_HOSTS` 是否包含访问域名。
 - 502：Caddy 无法连接 web；检查 web 健康与端口。
+- 8443 不通：检查 Caddy、云安全组和本机防火墙。
+
+## 订阅更新失败
+
+网页和订阅共用 Caddy 8443，先运行 `ostium entrypoint check`：
+
+- 入口检查失败：按上面的 Caddy / DNS / 8443 步骤处理；
+- 入口检查通过但客户端仍失败：检查 Clash 是否正通过一个已断开的代理节点更新订阅。
+  先切「直连」或关闭 TUN，再刷新订阅；
+- 订阅返回 403/404/429：见下面「订阅 403 / 404 / 429」。
 
 ## 登录被锁定
 

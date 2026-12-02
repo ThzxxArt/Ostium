@@ -25,7 +25,10 @@ sudo bash install.sh upgrade --from-source
 ```
 
 安装器在 `OSTIUM_BACKUP_PASSWORD` 或控制台「自动备份密码」已配置时会自动创建
-pre-upgrade 备份；否则会明确警告并继续。也可以先手动备份：
+pre-upgrade 备份；否则会明确警告并继续。升级完成后安装器会运行管理面健康检查和
+`ostium entrypoint check`，检查 Caddy TLS 与公网入口；失败时会给出下一步命令。
+
+也可以先手动备份：
 
 ```bash
 sudo systemctl stop ostium-web ostium-worker ostium-jobs
@@ -35,6 +38,17 @@ sudo -u ostium /opt/ostium/venv/bin/ostium migrate
 sudo -u ostium /opt/ostium/venv/bin/ostium collectstatic --noinput
 sudo systemctl start ostium-web ostium-worker ostium-jobs
 ```
+
+## 升级后检查
+
+```bash
+sudo -u ostium /usr/local/bin/ostium entrypoint check
+sudo -u ostium /usr/local/bin/ostium doctor
+curl -s http://127.0.0.1:8000/readyz | python3 -m json.tool
+```
+
+如果 `entrypoint check` 通过但浏览器仍打不开，问题在本地 DNS、Clash/TUN 路由或
+运营商链路；如果失败，按提示检查 Caddy、8443、证书和云防火墙。
 
 ## Docker
 

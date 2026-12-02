@@ -3,6 +3,26 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.16 — 2026-12-02
+
+### Added
+
+- `ostium entrypoint check` validates `public_base_url`, Caddy TLS on loopback
+  with the public SNI, the public HTTPS `/healthz` path and entrypoint
+  certificate expiry.
+- `ostium doctor` now reports `Caddy TLS`, `Public console` and
+  `Entrypoint certificate`.
+- The system page adds an entrypoint status card and the worker raises
+  `entrypoint_unhealthy` after two consecutive failed checks.
+- Installation/upgrade runs the entrypoint check and warns when Caddy or the
+  public URL is unhealthy.
+- Troubleshooting docs for "console and subscription both unreachable".
+
+### Changed
+
+- Entrypoint probes are cached for 30 seconds for web pages; CLI and worker
+  probes always run fresh.
+
 ## 0.2.15 — 2026-11-30
 
 ### Added

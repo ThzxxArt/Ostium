@@ -34,6 +34,24 @@ scrape_configs:
     metrics_path: /metrics
 ```
 
+## 入口检查
+
+`ostium entrypoint check` 会做三层检查：
+
+```text
+public_base_url 配置
+   |
+Caddy 8443 本机回环 + SNI + 证书
+   |
+公网 DNS + TLS + /healthz
+```
+
+worker 每 5 分钟执行一次；连续两次失败后触发 `entrypoint_unhealthy` 告警，
+恢复后自动解除。系统页的「入口状态」卡和 `ostium doctor` 使用同一套探测结果。
+
+如果服务器侧检查通过但用户仍打不开，问题通常在本地 DNS、Clash/TUN 路由或
+运营商链路，而不是 Caddy。
+
 ## 审计事件
 
 备份生命周期会写入审计：
@@ -66,6 +84,7 @@ UUID 或证书私钥。
 | `certificate_expiring` | 证书 ≤30 天 |
 | `certificate_expired` | 证书已过期 |
 | `disk_low` | 数据盘 <1 GiB |
+| `entrypoint_unhealthy` | Caddy 8443 或公网 HTTPS 入口连续两次检查失败 |
 | `inbound_unhealthy` | 已启用线路端口未监听或配置异常 |
 | `backup.created` | 审计事件：自动备份已创建 |
 | `backup.failed` | 审计事件：自动备份失败 |

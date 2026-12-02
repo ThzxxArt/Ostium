@@ -1,12 +1,12 @@
 name: ostium
 
 x-common: &ostium-common
-  image: ghcr.io/thzxxart/ostium-server:${OSTIUM_VERSION:-0.2.15}
+  image: ghcr.io/thzxxart/ostium-server:${OSTIUM_VERSION:-0.2.16}
   build:
     context: ../..
     dockerfile: Dockerfile
     args:
-      VERSION: ${OSTIUM_VERSION:-0.2.15}
+      VERSION: ${OSTIUM_VERSION:-0.2.16}
       BUILD_COMMIT: ${OSTIUM_BUILD_COMMIT:-unknown}
   env_file:
     - ./ostium.env

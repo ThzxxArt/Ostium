@@ -44,6 +44,7 @@ from ostium.operations.backup import (
 )
 from ostium.operations.diagnostics import build_diagnostics
 from ostium.operations.doctor import doctor_summary, run_doctor
+from ostium.operations.entrypoint import entrypoint_status
 from ostium.operations.forms import (
     BackupForm,
     BackupPasswordForm,
@@ -706,7 +707,8 @@ def system(request):
                     messages.success(request, f"备份已创建：{backup.filename}")
                     return redirect("console:system")
 
-    checks = run_doctor()
+    entrypoint = entrypoint_status()
+    checks = run_doctor(entrypoint=entrypoint)
     memory = psutil.virtual_memory()
     disk = shutil.disk_usage(paths.data_dir())
     state = RuntimeState.load()
@@ -717,6 +719,7 @@ def system(request):
             "active_nav": "system",
             "checks": checks,
             "summary": doctor_summary(checks),
+            "entrypoint": entrypoint,
             "state": state,
             "form": form,
             "backups": Backup.objects.all()[:10],
