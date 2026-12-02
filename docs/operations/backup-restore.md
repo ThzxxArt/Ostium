@@ -183,6 +183,8 @@ backup.verified
 backup.verify_failed
 backup.deleted
 backup.restored
+backup.copied
+backup.copy_failed
 backup.failed
 ```
 
@@ -194,7 +196,32 @@ backup.failed
 同盘备份不是灾备。服务器磁盘损坏、误删整机或云厂商故障时，同目录备份会一起
 丢失。至少保留一份在另一台机器或对象存储。
 
-可选做法（凭据不要写进 Ostium 数据库或备份文件）：
+### 自动复制钩子
+
+在 `/etc/ostium/ostium.env` 配置可选命令：
+
+```bash
+OSTIUM_BACKUP_COPY_COMMAND=rclone copy {file} remote:ostium-backups --immutable
+```
+
+- `{file}` 会被替换成新自动备份的 `.ostb` 路径；没有 `{file}` 时会把路径追加到
+  命令末尾；
+- 命令**不经过 shell**，参数用 `shlex.split` 拆分；不要把密码、token 或
+  `--password` 写进命令；
+- 命令超时 300 秒；只在自动备份创建且验证通过后执行；
+- 成功写 `backup.copied`，失败写 `backup.copy_failed`；
+- 连续失败触发 `backup_copy_failed` 告警；本地备份不会被删除；
+- rclone/S3 凭据放在独立的 rclone 配置或系统凭据管理中，不要写入 Ostium
+  设置、数据库或备份文件。
+
+手动复制某一份备份：
+
+```bash
+sudo -u ostium /opt/ostium/venv/bin/ostium backup copy \
+  /var/lib/ostium/backups/ostium-backup-....ostb
+```
+
+### 不用钩子手动复制
 
 ```bash
 # 使用 rclone 的独立配置文件，权限 0600
@@ -214,6 +241,9 @@ aws s3 sync /var/lib/ostium/backups s3://example-ostium-backups/ \
 - 复制的是已加密的 `.ostb`，不要把备份密码和备份文件放在同一位置；
 - 定期在另一台机器执行 `ostium backup restore --dry-run`，确认异地副本可读；
 - 不要把 rclone/S3 凭据写入 Ostium 设置、数据库或备份文件。
+
+系统页「备份状态」显示异地复制是否配置、最近一次成功/失败；`ostium doctor`
+也会在未配置或最近复制失败时给出警告。
 
 ## 排障
 

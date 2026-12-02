@@ -94,72 +94,103 @@ def _entrypoint_checks(entrypoint: dict) -> list[Check]:
 
 
 def _backup_checks() -> list[Check]:
-    from .backup import backup_health
+    from .backup import backup_copy_status, backup_health
 
     health = backup_health()
+    checks: list[Check] = []
     if not health["enabled"]:
-        return [Check("Automatic backups", "pass", "Automatic backups are disabled.")]
-    if not health["password_configured"]:
-        return [
+        checks.append(Check("Automatic backups", "pass", "Automatic backups are disabled."))
+    elif not health["password_configured"]:
+        checks.append(
             Check(
                 "Automatic backups",
                 "fail",
                 "Automatic backups are enabled but no password is configured.",
                 "Set OSTIUM_BACKUP_PASSWORD or configure the password on the Settings page.",
             )
-        ]
-    latest = health["latest"]
-    if latest is None:
-        return [
+        )
+    elif health["latest"] is None:
+        checks.append(
             Check(
                 "Automatic backups",
                 "warn",
                 "No automatic backup has been created yet.",
                 "Wait for the worker or create a manual backup.",
             )
-        ]
-
-    checks: list[Check] = []
-    age = health["age_hours"] or 0
-    if health["missing"]:
-        checks.append(
-            Check(
-                "Automatic backups",
-                "fail",
-                f"Latest automatic backup file is missing: {latest.filename}",
-                "Check the backup disk mount and restore point.",
-            )
-        )
-    elif health["stale"]:
-        checks.append(
-            Check(
-                "Automatic backups",
-                "warn",
-                f"Latest automatic backup is {age:.1f} hours old: {latest.filename}",
-                "Check worker logs and the automatic backup password.",
-            )
         )
     else:
-        checks.append(Check("Automatic backups", "pass", f"Latest automatic backup is {age:.1f} hours old."))
+        latest = health["latest"]
+        age = health["age_hours"] or 0
+        if health["missing"]:
+            checks.append(
+                Check(
+                    "Automatic backups",
+                    "fail",
+                    f"Latest automatic backup file is missing: {latest.filename}",
+                    "Check the backup disk mount and restore point.",
+                )
+            )
+        elif health["stale"]:
+            checks.append(
+                Check(
+                    "Automatic backups",
+                    "warn",
+                    f"Latest automatic backup is {age:.1f} hours old: {latest.filename}",
+                    "Check worker logs and the automatic backup password.",
+                )
+            )
+        else:
+            checks.append(Check("Automatic backups", "pass", f"Latest automatic backup is {age:.1f} hours old."))
 
-    if health["verify_ok"] and health["verified_recent"]:
-        checks.append(Check("Backup verification", "pass", "The latest automatic backup was verified recently."))
-    elif health["failed_at"] is not None:
+        if health["verify_ok"] and health["verified_recent"]:
+            checks.append(Check("Backup verification", "pass", "The latest automatic backup was verified recently."))
+        elif health["failed_at"] is not None:
+            checks.append(
+                Check(
+                    "Backup verification",
+                    "fail",
+                    f"The latest automatic backup failed verification: {latest.filename}",
+                    "Download the backup and verify it with the backup password; check the backup disk.",
+                )
+            )
+        else:
+            checks.append(
+                Check(
+                    "Backup verification",
+                    "warn",
+                    "The latest automatic backup has not been verified in the last 24 hours.",
+                    "The worker retries automatic verification within five minutes.",
+                )
+            )
+
+    copy = backup_copy_status()
+    if not copy["configured"]:
         checks.append(
             Check(
-                "Backup verification",
-                "fail",
-                f"The latest automatic backup failed verification: {latest.filename}",
-                "Download the backup and verify it with the backup password; check the backup disk.",
+                "Offsite copy",
+                "warn",
+                "OSTIUM_BACKUP_COPY_COMMAND is not configured; backups stay on this host.",
+                "Configure an rclone/object-storage copy command; same-disk backups are not disaster recovery.",
             )
         )
+    elif copy["last_failed"]:
+        checks.append(
+            Check(
+                "Offsite copy",
+                "warn",
+                "The last offsite copy failed.",
+                "Run the copy command manually and check its credentials/network.",
+            )
+        )
+    elif copy["last_at"] is not None and copy["last_ok"]:
+        checks.append(Check("Offsite copy", "pass", "The last offsite copy completed."))
     else:
         checks.append(
             Check(
-                "Backup verification",
+                "Offsite copy",
                 "warn",
-                "The latest automatic backup has not been verified in the last 24 hours.",
-                "The worker retries automatic verification within five minutes.",
+                "Offsite copy is configured but no copy has completed yet.",
+                "Create a backup or run ostium backup copy on the latest archive.",
             )
         )
     return checks

@@ -7,9 +7,11 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 
 from ostium.operations.backup import (
+    backup_copy_command,
     create_backup,
     get_backup_password,
     restore_from_file,
+    run_backup_copy,
     verify_backup_file,
 )
 from ostium.operations.models import Backup
@@ -27,6 +29,8 @@ class Command(BaseCommand):
         verify = sub.add_parser("verify", help="Verify a backup file without changing state.")
         verify.add_argument("path")
         verify.add_argument("--password", default="")
+        copy = sub.add_parser("copy", help="Copy a backup using OSTIUM_BACKUP_COPY_COMMAND.")
+        copy.add_argument("path")
         restore = sub.add_parser("restore", help="Restore a backup file (offline recommended).")
         restore.add_argument("path")
         restore.add_argument("--password", default="")
@@ -59,6 +63,14 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"{backup.filename:46} {backup.size:12}  {backup.created_at:%Y-%m-%d %H:%M}  {backup.note}"
             )
+
+    def _copy(self, options):
+        if not backup_copy_command():
+            raise CommandError("OSTIUM_BACKUP_COPY_COMMAND is not configured.")
+        result = run_backup_copy(Path(options["path"]))
+        if not result.ok:
+            raise CommandError(result.detail)
+        self.stdout.write(self.style.SUCCESS(result.detail))
 
     def _verify(self, options):
         path = Path(options["path"])

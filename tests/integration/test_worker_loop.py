@@ -146,7 +146,7 @@ def test_maybe_backup_success(monkeypatch, tmp_path, settings):
     monkeypatch.setattr(
         backup_module,
         "verify_backup_file",
-        lambda *args, **kwargs: {"version": "0.2.17", "certs": 0},
+        lambda *args, **kwargs: {"version": "0.2.18", "certs": 0},
     )
     Worker()._maybe_backup()
     assert calls

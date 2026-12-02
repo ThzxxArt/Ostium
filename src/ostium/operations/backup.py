@@ -16,9 +16,13 @@ import io
 import json
 import logging
 import os
+import shlex
 import shutil
+import subprocess
 import tarfile
 import tempfile
+import time
+from dataclasses import dataclass
 from datetime import UTC, timedelta
 from pathlib import Path
 
@@ -46,6 +50,16 @@ class BackupError(RuntimeError):
 MIN_PASSWORD_LENGTH = 12
 BACKUP_STALE_HOURS = 30
 BACKUP_VERIFY_HOURS = 24
+BACKUP_COPY_TIMEOUT = 300
+
+
+@dataclass(slots=True)
+class CopyResult:
+    configured: bool
+    ok: bool
+    detail: str
+    returncode: int | None = None
+    duration_ms: int = 0
 
 
 def backup_password_path() -> Path:
@@ -373,6 +387,128 @@ def restore_backup(backup: Backup, *, password: str, actor=None) -> dict:
     return restore_from_file(backup_file_path(backup.filename), password=password, actor=actor)
 
 
+def backup_copy_command() -> str:
+    """Return the optional offsite copy command from the worker environment."""
+
+    return os.environ.get("OSTIUM_BACKUP_COPY_COMMAND", "").strip()
+
+
+def _copy_argv(command: str, source: Path) -> list[str]:
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        raise BackupError("OSTIUM_BACKUP_COPY_COMMAND cannot be parsed.") from exc
+    replaced = False
+    for index, token in enumerate(argv):
+        if "{file}" in token:
+            argv[index] = token.replace("{file}", str(source))
+            replaced = True
+    if not replaced:
+        argv.append(str(source))
+    return argv
+
+
+def run_backup_copy(source: Path, *, actor=None, request=None) -> CopyResult:
+    """Run the configured copy command without a shell or secret-bearing args."""
+
+    from .services import record_audit
+
+    command = backup_copy_command()
+    if not command:
+        return CopyResult(False, False, "OSTIUM_BACKUP_COPY_COMMAND is not configured.")
+    if not source.is_file():
+        detail = f"Backup file is missing: {source.name}"
+        record_audit(
+            action="backup.copy_failed",
+            request=request,
+            actor=actor,
+            target=source.name[:200],
+            detail={"error": detail},
+        )
+        return CopyResult(True, False, detail)
+
+    try:
+        argv = _copy_argv(command, source)
+    except BackupError as exc:
+        record_audit(
+            action="backup.copy_failed",
+            request=request,
+            actor=actor,
+            target=source.name[:200],
+            detail={"error": str(exc)},
+        )
+        return CopyResult(True, False, str(exc))
+
+    started = time.monotonic()
+    try:
+        completed = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=BACKUP_COPY_TIMEOUT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        detail = f"Offsite copy timed out after {BACKUP_COPY_TIMEOUT} seconds."
+        record_audit(
+            action="backup.copy_failed",
+            request=request,
+            actor=actor,
+            target=source.name[:200],
+            detail={"error": detail},
+        )
+        return CopyResult(True, False, detail)
+    except OSError as exc:
+        detail = f"Could not start the offsite copy command: {exc}"
+        record_audit(
+            action="backup.copy_failed",
+            request=request,
+            actor=actor,
+            target=source.name[:200],
+            detail={"error": detail[:300]},
+        )
+        return CopyResult(True, False, detail)
+
+    duration_ms = int((time.monotonic() - started) * 1000)
+    if completed.returncode == 0:
+        record_audit(
+            action="backup.copied",
+            request=request,
+            actor=actor,
+            target=source.name[:200],
+            detail={"duration_ms": duration_ms},
+        )
+        return CopyResult(
+            True,
+            True,
+            f"Offsite copy completed for {source.name}.",
+            returncode=0,
+            duration_ms=duration_ms,
+        )
+
+    detail = f"Offsite copy failed with exit code {completed.returncode}."
+    record_audit(
+        action="backup.copy_failed",
+        request=request,
+        actor=actor,
+        target=source.name[:200],
+        detail={"returncode": completed.returncode, "duration_ms": duration_ms},
+    )
+    return CopyResult(True, False, detail, returncode=completed.returncode, duration_ms=duration_ms)
+
+
+def backup_copy_status() -> dict:
+    from .models import AuditEvent
+
+    last = AuditEvent.objects.filter(action__in=("backup.copied", "backup.copy_failed")).order_by("-created_at").first()
+    return {
+        "configured": bool(backup_copy_command()),
+        "last_at": last.created_at if last is not None else None,
+        "last_ok": last.action == "backup.copied" if last is not None else False,
+        "last_failed": last.action == "backup.copy_failed" if last is not None else False,
+    }
+
+
 def backup_health() -> dict:
     """Return the automatic-backup health state shared by UI, doctor and worker."""
 
@@ -462,12 +598,17 @@ def backup_overview() -> dict:
         else:
             next_auto_label = f"{seconds // 86400} 天后"
     total_size = Backup.objects.aggregate(total=Sum("size"))["total"] or 0
+    copy = backup_copy_status()
     try:
         disk = shutil.disk_usage(paths.backups_dir())
     except OSError:
         disk = shutil.disk_usage(paths.data_dir())
     return {
         "enabled": enabled,
+        "copy_configured": copy["configured"],
+        "copy_last_at": copy["last_at"],
+        "copy_last_ok": copy["last_ok"],
+        "copy_last_failed": copy["last_failed"],
         "latest_auto": latest_auto,
         "latest_auto_verified_at": health["verified_at"],
         "latest_auto_verify_failed_at": health["failed_at"],

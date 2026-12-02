@@ -594,6 +594,7 @@ class Worker:
             backup_file_path,
             create_backup,
             get_backup_password,
+            run_backup_copy,
             verify_backup_file,
         )
 
@@ -667,6 +668,18 @@ class Worker:
                 },
             )
             resolve_alert("backup_verify_failed")
+            copy_result = run_backup_copy(backup_file_path(backup.filename))
+            if copy_result.configured:
+                if copy_result.ok:
+                    resolve_alert("backup_copy_failed")
+                else:
+                    raise_alert(
+                        code="backup_copy_failed",
+                        level="warning",
+                        message=f"Offsite backup copy failed: {copy_result.detail}",
+                        fingerprint="backup_copy_failed",
+                        detail={"filename": backup.filename, "error": copy_result.detail[:300]},
+                    )
 
     # -- locking ---------------------------------------------------------------
 

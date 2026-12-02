@@ -63,6 +63,8 @@ backup.verified         备份解密与 SHA256 校验通过
 backup.verify_failed    密码错误、文件损坏或 manifest 校验失败
 backup.deleted          记录与磁盘文件已删除
 backup.restored         正式恢复完成
+backup.copied           异地复制命令执行成功
+backup.copy_failed      异地复制命令执行失败
 backup.failed           自动备份或恢复前快照失败
 ```
 
@@ -88,6 +90,7 @@ UUID 或证书私钥。
 | `backup_stale` | 最新自动备份超过 30 小时 |
 | `backup_missing` | 最新自动备份记录存在但文件丢失 |
 | `backup_verify_failed` | 最新自动备份无法解密或校验失败 |
+| `backup_copy_failed` | 配置了异地复制命令，但最近一次执行失败 |
 | `inbound_unhealthy` | 已启用线路端口未监听或配置异常 |
 | `backup.created` | 审计事件：自动备份已创建 |
 | `backup.failed` | 审计事件：自动备份失败 |

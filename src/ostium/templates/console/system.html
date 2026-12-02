@@ -156,6 +156,17 @@
                         <div>最新自动备份还没有验证记录；worker 会在下一次维护时自动解密校验。</div>
                     </div>
                 {% endif %}
+                {% if backup_overview.enabled and backup_overview.copy_last_failed %}
+                    <div class="alert-banner alert-banner--warning">
+                        {% icon "alert" %}
+                        <div>最近一次异地复制失败。本地备份仍然可用；请检查复制命令、网络和目标存储。</div>
+                    </div>
+                {% elif backup_overview.enabled and not backup_overview.copy_configured %}
+                    <div class="alert-banner alert-banner--info">
+                        {% icon "info" %}
+                        <div>还没有配置异地复制，备份目前只在本机。同盘备份不是灾备；可设置 <code class="mono">OSTIUM_BACKUP_COPY_COMMAND</code>。</div>
+                    </div>
+                {% endif %}
                 <div class="detail-list">
                     <div class="detail-item">
                         <div class="meta-label">最近自动备份</div>
@@ -213,6 +224,22 @@
                                 <span class="badge badge--danger">失败</span>
                             {% else %}
                                 尚未验证
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="meta-label">异地复制</div>
+                        <div class="meta-value">
+                            {% if not backup_overview.copy_configured %}
+                                未配置（仅本机）
+                            {% elif backup_overview.copy_last_ok %}
+                                {{ backup_overview.copy_last_at|datetimefmt }}
+                                <span class="badge badge--success">成功</span>
+                            {% elif backup_overview.copy_last_failed %}
+                                {{ backup_overview.copy_last_at|datetimefmt }}
+                                <span class="badge badge--danger">失败</span>
+                            {% else %}
+                                已配置，等待首次复制
                             {% endif %}
                         </div>
                     </div>

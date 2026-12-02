@@ -3,6 +3,26 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.18 — 2026-12-02
+
+### Added
+
+- Optional offsite copy hook via `OSTIUM_BACKUP_COPY_COMMAND`. `{file}` is
+  replaced with the new automatic backup path; the command runs without a shell.
+- `ostium backup copy <path>` for manual offsite copies.
+- Audit events `backup.copied` / `backup.copy_failed`; alert
+  `backup_copy_failed` when a configured copy fails.
+- System backup card shows whether offsite copy is configured and the latest
+  result; doctor adds an `Offsite copy` check.
+- rclone/object-storage configuration guidance and env-file examples.
+
+### Changed
+
+- Automatic backups are copied offsite only after creation and verification
+  succeed.
+- Copy commands have a 300-second timeout; stdout/stderr are not written to
+  audit details.
+
 ## 0.2.17 — 2026-12-02
 
 ### Added
