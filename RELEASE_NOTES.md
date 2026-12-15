@@ -39,6 +39,18 @@ pip-audit passed
 CI / UI / clients+compose E2E
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified without mutating
+production users:
+
+```text
+healthz / readyz: 200, version 0.2.29, revision 48/48
+doctor: 24 PASS, 1 WARN, 0 FAIL
+CLI bulk --disable --dry-run: Would disable 1 user(s)
+API bulk dry-run: count=1, missing=[], dry_run=true
+```
+
 ## Install
 
 ```bash

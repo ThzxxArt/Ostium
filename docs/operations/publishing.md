@@ -11,8 +11,12 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.29/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.29` / `:latest`
+- GHCR digest：`sha256:851c0524b312c348ff67eb07fd4f62ba85932c3bc9815d337ac76c48aa10ef54`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.29
 - tag：`v0.2.29`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，revision 48/48，doctor 24 PASS / 1 WARN /
+  0 FAIL；CLI/API 批量 dry-run 均返回 1 个匹配用户，未改动生产用户
 
 本版增加控制台/API/CLI 用户批量操作，补齐 `quota_exceeded` 告警与配额告警
 清理，并修复订阅 `If-None-Match` 弱校验/列表/`*` 处理。
