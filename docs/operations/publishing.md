@@ -11,12 +11,18 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.28/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.28` / `:latest`
+- GHCR digest：`sha256:9886a428c96b84a6f1632ca3e6870037e6e89eaa245074a8e4fd37bffe3840ee`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.28
 - tag：`v0.2.28`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，BBR + fq + TFO=3 生效，doctor TCP acceleration
+  PASS（24 PASS / 1 WARN / 0 FAIL），配置 revision 47/47；订阅 `tfo=1&mux=1`
+  已生效，默认订阅保持原样
 
 本版聚焦网络加速：安装器启用 BBR/fq/TCP Fast Open 内核调优，doctor 增加
 TCP acceleration 检查；服务端新增 TCP Fast Open、嗅探超时和 Hysteria2 BBR
-设置；订阅支持 `tfo=1` / `mux=1` 低延迟参数。
+设置；订阅支持 `tfo=1` / `mux=1` 低延迟参数；同步升级 Django 6.1.4 与
+filelock 4.6.1 修复上游安全公告。
 
 ## 0.2.27 发布记录
 

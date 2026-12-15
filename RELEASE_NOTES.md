@@ -44,6 +44,18 @@ pip-audit passed
 CI / UI / clients+compose E2E
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.28, revision 47/47
+kernel: bbr + fq + tcp_fastopen=3 + slow_start_after_idle=0
+doctor: 24 PASS, 1 WARN, 0 FAIL; TCP acceleration PASS
+runtime config: tcp_fast_open=true, sniff timeout 100ms
+subscription ?tfo=1&mux=1: applied; default profile unchanged
+```
+
 ## Install
 
 ```bash
