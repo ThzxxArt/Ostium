@@ -26,14 +26,21 @@ data-plane tuning, and opt-in low-latency subscription profiles.
 - Protocol sniffing no longer uses sing-box's conservative 300 ms default;
   it now honors the configurable timeout (100 ms by default).
 
+## Security
+
+- Updated Django to 6.1.4 and filelock to 4.6.1 for newly published upstream
+  advisories.
+
 ## Verification
 
 ```text
-pytest coverage ≥ 90%
-UI Playwright
-ruff / format / mypy / djlint / shellcheck
-mkdocs --strict
-package verify
+601 passed, 3 skipped
+coverage 90.09%
+UI 8 passed
+ruff / format / mypy / djlint / shellcheck passed
+mkdocs --strict passed
+package verify passed
+pip-audit passed
 CI / UI / clients+compose E2E
 ```
 

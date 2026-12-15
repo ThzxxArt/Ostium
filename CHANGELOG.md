@@ -22,6 +22,11 @@ All notable changes to Ostium Server are documented here. This project follows
 - Protocol sniffing now uses an explicit configurable timeout (default 100 ms)
   instead of sing-box's conservative 300 ms default.
 
+### Security
+
+- Updated Django to 6.1.4 and filelock to 4.6.1 for newly published upstream
+  advisories.
+
 ## 0.2.27 — 2026-12-02
 
 ### Added
