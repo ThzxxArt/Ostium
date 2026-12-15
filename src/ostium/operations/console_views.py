@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 import shutil
 import time
+import uuid
 from datetime import timedelta
+from urllib.parse import urlencode
 
 import psutil
 from django.conf import settings
@@ -61,6 +63,7 @@ from ostium.operations.forms import (
 )
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import record_audit
+from ostium.operations.user_bulk import BULK_ACTIONS, BULK_AUDIT_ACTIONS, bulk_user_action
 from ostium.operations.user_data import (
     read_user_upload,
     render_traffic_export,
@@ -312,8 +315,35 @@ def users(request):
             "sort": sort,
             "total": queryset.count(),
             "inbounds": Inbound.objects.filter(enabled=True),
+            "bulk_actions": list(BULK_ACTIONS.items()),
         },
     )
+
+
+@staff_member_required(login_url="accounts:login")
+@require_http_methods(["POST"])
+def users_bulk(request):
+    action = request.POST.get("action", "")
+    if action not in BULK_AUDIT_ACTIONS:
+        messages.error(request, "未知的批量操作。")
+        return redirect(reverse("console:users"))
+    ids: list[uuid.UUID] = []
+    for raw in request.POST.getlist("user_ids"):
+        try:
+            ids.append(uuid.UUID(str(raw)))
+        except ValueError, TypeError, AttributeError:
+            continue
+    users = list(ProxyUser.objects.filter(pk__in=ids).order_by("name")) if ids else []
+    if not users:
+        messages.warning(request, "请先勾选至少一个用户。")
+    else:
+        outcome = bulk_user_action(action, users, request=request, source="console")
+        messages.success(request, f"已对 {outcome.count} 个用户执行「{BULK_ACTIONS[action]}」。")
+    params = {key: value for key in ("status", "q", "page") if (value := request.POST.get(key, "").strip())}
+    target = reverse("console:users")
+    if params:
+        target += "?" + urlencode(params)
+    return redirect(target)
 
 
 @staff_member_required(login_url="accounts:login")

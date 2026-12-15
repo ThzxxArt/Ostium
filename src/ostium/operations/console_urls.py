@@ -9,6 +9,7 @@ app_name = "console"
 urlpatterns = [
     path("", console_views.dashboard, name="dashboard"),
     path("users/", console_views.users, name="users"),
+    path("users/bulk/", console_views.users_bulk, name="users_bulk"),
     path("users/new/", console_views.user_create, name="user_create"),
     path("users/import/", console_views.user_import, name="user_import"),
     path("users/export/", console_views.users_export, name="users_export"),

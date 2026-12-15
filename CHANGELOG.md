@@ -3,6 +3,27 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.29 — 2026-12-15
+
+### Added
+
+- Console multi-select bulk actions for users: enable, disable, reset usage,
+  rotate subscription token, rotate credentials and delete.
+- API `POST /api/v1/users/bulk` with actions, `ids`, `dry_run` and `missing`
+  reporting.
+- CLI `user bulk --rotate-subscription` and `--rotate-credentials`; CLI, console
+  and API now share the same bulk implementation and audit events.
+- `quota_exceeded` alert when a user is automatically suspended for exceeding
+  the quota.
+
+### Fixed
+
+- Quota alerts (`quota_80`, `quota_90`, `quota_exceeded`) are resolved when a
+  user is disabled, deleted, reset, enabled under quota or switched to
+  unlimited quota, preventing stale alerts.
+- Subscription `If-None-Match` now handles weak validators (`W/`), comma
+  separated ETag lists and `*` per RFC 9110.
+
 ## 0.2.28 — 2026-12-15
 
 ### Added

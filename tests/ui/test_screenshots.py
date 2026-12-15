@@ -327,6 +327,23 @@ def test_long_username_does_not_overflow(page, live_server, browser_user):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_users_bulk_select_all_and_disable(page, live_server, browser_user):
+    from ostium.proxy.models import ProxyUser
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    login(page, live_server)
+    page.goto(f"{live_server.url}/users/")
+    page.locator('[data-select-all="user_ids"]').check()
+    assert page.locator('input[name="user_ids"]:checked').count() == 2
+    page.select_option("#bulk-action", "disable")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button:has-text('应用到选中')")
+    page.wait_for_selector(".toast")
+    assert "已对 2 个用户执行" in page.locator(".toast").first.inner_text()
+    assert not ProxyUser.objects.filter(enabled=True).exists()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_admin_pages_work_under_csp(page, live_server, browser_user):
     from ostium.proxy.models import ProxyUser
 

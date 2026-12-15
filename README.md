@@ -115,7 +115,7 @@
 界面包含：
 
 - **总览**：Server Pulse Hero、实时速率、今日流量、在线用户、健康堆叠、告警时间线。
-- **用户**：搜索、状态筛选、配额环、到期、最后在线、协议徽标、批量操作（Django Admin）。
+- **用户**：搜索、状态筛选、配额环、到期、最后在线、协议徽标、控制台批量操作。
 - **用户详情**：配额/到期编辑、凭据轮换、订阅 4 格式卡片、二维码、30 天流量、审计。
 - **线路**：四张协议卡，启停、端口、证书、Reality 密钥、应用状态、今日/30 天流量。
 - **订阅**：所有用户 token 打码展示；显示/轮换写入审计。
@@ -124,7 +124,7 @@
 - **日志**：终端质感、级别 chip、过滤、下载。
 - **任务 / 系统 / 设置 / 审计**：完整运维闭环。
 - **API 密钥**：控制台签发/撤销 scoped key，明文只显示一次。
-- **用户批量**：控制台 CSV/JSON 导入预览与执行；CLI 按状态批量启用、停用、重置或删除。
+- **用户批量**：控制台勾选用户批量启用/停用/重置/轮换/删除；API `POST /users/bulk`；CLI 按状态批量操作；CSV/JSON 导入预览与执行。
 - **管理面/API 对齐**：备份立即复制、用户导出、用户流量导出均可在 API 调用。
 
 ---
@@ -379,7 +379,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.28`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.29`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -754,6 +754,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.28 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.29 · Made for the quiet corner of the internet.</sub>
 
 </div>

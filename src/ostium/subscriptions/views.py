@@ -62,6 +62,21 @@ def _profile_options(request: HttpRequest) -> ProfileOptions:
     )
 
 
+def _etag_matches(header: str, etag: str) -> bool:
+    value = (header or "").strip()
+    if not value:
+        return False
+    if value == "*":
+        return True
+    for candidate in value.split(","):
+        candidate = candidate.strip()
+        if candidate.startswith(("W/", "w/")):
+            candidate = candidate[2:].strip()
+        if candidate == etag:
+            return True
+    return False
+
+
 @require_safe
 @ratelimit(key="ip", rate=IP_RATE, block=False)
 def subscription(request: HttpRequest, token: str, path_target: str | None = None) -> HttpResponse:
@@ -110,7 +125,7 @@ def subscription(request: HttpRequest, token: str, path_target: str | None = Non
     response["Cache-Control"] = "private, no-cache" if cache_mode == "revalidate" else "private, no-store"
     if cache_mode == "revalidate":
         response["ETag"] = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest() + '"'
-        if request.headers.get("If-None-Match", "").strip() == response["ETag"]:
+        if _etag_matches(request.headers.get("If-None-Match", ""), response["ETag"]):
             response.status_code = 304
             response.content = b""
     response["Pragma"] = "no-cache"

@@ -43,8 +43,25 @@ class ProxyConfig(AppConfig):
         def bump_for_inbound(sender, instance, **kwargs):
             self._bump()
 
+        def cleanup_deleted_user(sender, instance, **kwargs):
+            from django.db.utils import OperationalError, ProgrammingError
+
+            try:
+                from ostium.operations.services import resolve_user_alerts
+
+                resolve_user_alerts(instance.pk)
+            except OperationalError, ProgrammingError:
+                # Alert tables may not exist yet during migrations/tests.
+                pass
+
         post_save.connect(bump_for_user, sender=ProxyUser, dispatch_uid="ostium.proxy_user_changed", weak=False)
         post_delete.connect(bump_for_user, sender=ProxyUser, dispatch_uid="ostium.proxy_user_deleted", weak=False)
+        post_delete.connect(
+            cleanup_deleted_user,
+            sender=ProxyUser,
+            dispatch_uid="ostium.proxy_user_delete_alerts",
+            weak=False,
+        )
         post_save.connect(bump_for_inbound, sender=Inbound, dispatch_uid="ostium.inbound_changed", weak=False)
         post_delete.connect(bump_for_inbound, sender=Inbound, dispatch_uid="ostium.inbound_deleted", weak=False)
 

@@ -173,18 +173,28 @@ def enforce_limits(now: datetime | None = None, *, pending: dict[str, list[int]]
     database flush, so a user cannot exceed the quota for a full minute.
     """
 
+    from ostium.operations.services import quota_alert_fingerprints, resolve_alert
+
     now = now or timezone.now()
     pending = pending or {}
     changed = False
     for user in ProxyUser.objects.all().iterator():
         if user.roll_month_if_needed(now):
             changed = True
+        quota_80, quota_90, quota_100 = quota_alert_fingerprints(user.pk)
         if not user.enabled:
-            if user.disabled_reason == ProxyUser.DisabledReason.QUOTA_EXCEEDED or user.used_bytes == 0:
-                from ostium.operations.services import resolve_alert
-
-                resolve_alert(f"quota:{user.pk}:80")
-                resolve_alert(f"quota:{user.pk}:90")
+            resolve_alert(quota_80)
+            resolve_alert(quota_90)
+            if user.disabled_reason == ProxyUser.DisabledReason.QUOTA_EXCEEDED:
+                raise_alert(
+                    code="quota_exceeded",
+                    fingerprint=quota_100,
+                    level="critical",
+                    message=f"{user.name} has exceeded the quota and was disabled.",
+                    detail={"user": str(user.pk), "name": user.name},
+                )
+            else:
+                resolve_alert(quota_100)
             continue
         if user.is_expired:
             user.disable(ProxyUser.DisabledReason.EXPIRED)
@@ -194,13 +204,26 @@ def enforce_limits(now: datetime | None = None, *, pending: dict[str, list[int]]
         used = user.used_bytes + pending_uplink + pending_downlink
         if user.quota_bytes > 0 and used >= user.quota_bytes:
             user.disable(ProxyUser.DisabledReason.QUOTA_EXCEEDED)
+            resolve_alert(quota_80)
+            resolve_alert(quota_90)
+            raise_alert(
+                code="quota_exceeded",
+                fingerprint=quota_100,
+                level="critical",
+                message=f"{user.name} has exceeded the quota and was disabled.",
+                detail={
+                    "user": str(user.pk),
+                    "name": user.name,
+                    "used_bytes": used,
+                    "quota_bytes": user.quota_bytes,
+                },
+            )
             changed = True
             continue
+        resolve_alert(quota_100)
         if user.quota_bytes > 0:
             percent = min(100.0, round(used * 100.0 / user.quota_bytes, 1))
             ratio = used / user.quota_bytes
-            from ostium.operations.services import resolve_alert
-
             for threshold in (0.8, 0.9):
                 fingerprint = f"quota:{user.pk}:{int(threshold * 100)}"
                 if ratio >= threshold:
@@ -209,10 +232,13 @@ def enforce_limits(now: datetime | None = None, *, pending: dict[str, list[int]]
                         fingerprint=fingerprint,
                         level="warning" if threshold < 0.9 else "critical",
                         message=f"{user.name} has used {percent:.0f}% of the quota.",
-                        detail={"user": str(user.pk)},
+                        detail={"user": str(user.pk), "name": user.name},
                     )
                 else:
                     resolve_alert(fingerprint)
+        else:
+            resolve_alert(quota_80)
+            resolve_alert(quota_90)
     if changed:
         mark_dirty()
     return changed

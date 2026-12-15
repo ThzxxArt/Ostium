@@ -197,11 +197,17 @@ class ProxyUser(models.Model):
             self.disabled_reason = ""
             update += ["enabled", "disabled_reason"]
         self.save(update_fields=update)
+        from ostium.operations.services import resolve_quota_alerts
+
+        resolve_quota_alerts(self.pk)
 
     def disable(self, reason: str = DisabledReason.DISABLED) -> None:
         self.enabled = False
         self.disabled_reason = reason
         self.save(update_fields=["enabled", "disabled_reason", "updated_at"])
+        from ostium.operations.services import resolve_quota_alerts
+
+        resolve_quota_alerts(self.pk)
 
     def enable(self) -> None:
         self.enabled = True
@@ -209,6 +215,10 @@ class ProxyUser(models.Model):
         if self.quota_cycle == self.QuotaCycle.MONTHLY and not self.cycle_started_at:
             self.cycle_started_at = timezone.now()
         self.save(update_fields=["enabled", "disabled_reason", "cycle_started_at", "updated_at"])
+        if not self.is_over_quota:
+            from ostium.operations.services import resolve_quota_alerts
+
+            resolve_quota_alerts(self.pk)
 
     def roll_month_if_needed(self, now: datetime | None = None) -> bool:
         if self.quota_cycle != self.QuotaCycle.MONTHLY:

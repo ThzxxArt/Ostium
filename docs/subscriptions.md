@@ -57,7 +57,8 @@ X-Robots-Tag: noindex, nofollow
 
 - `no_store`（默认）：`Cache-Control: private, no-store`，不返回 ETag；
 - `revalidate`：`Cache-Control: private, no-cache`，返回 `ETag`，支持
-  `If-None-Match` 304。客户端可私有缓存，但每次必须重新验证。
+  `If-None-Match` 304（支持精确值、弱校验 `W/`、逗号列表与 `*`）。
+  客户端可私有缓存，但每次必须重新验证。
 
 `total=0` 表示不限；`expire=0` 表示不过期。非 ASCII 的
 `Profile-Title` 使用客户端约定的 `base64:` 前缀，而不是百分号编码。

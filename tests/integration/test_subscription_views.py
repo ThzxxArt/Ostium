@@ -107,6 +107,18 @@ def test_revalidate_mode_supports_etag_304(client, proxy_user, vless_inbound):
 
 
 @pytest.mark.django_db
+def test_revalidate_mode_accepts_weak_list_and_star_etags(client, proxy_user, vless_inbound):
+    from constance import config
+
+    config.subscription_cache_mode = "revalidate"
+    etag = client.get(url(proxy_user))["ETag"]
+    assert client.get(url(proxy_user), HTTP_IF_NONE_MATCH=f"W/{etag}").status_code == 304
+    assert client.get(url(proxy_user), HTTP_IF_NONE_MATCH=f'"other", {etag}').status_code == 304
+    assert client.get(url(proxy_user), HTTP_IF_NONE_MATCH="*").status_code == 304
+    assert client.get(url(proxy_user), HTTP_IF_NONE_MATCH='"different"').status_code == 200
+
+
+@pytest.mark.django_db
 def test_default_cache_mode_has_no_etag(client, proxy_user, vless_inbound):
     assert "ETag" not in client.get(url(proxy_user))
 

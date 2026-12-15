@@ -115,7 +115,7 @@ create users, enable inbounds, import certificates, hand out subscriptions, and 
 The console includes:
 
 - **Overview** — Server Pulse hero, live rates, daily traffic, online users, health stack, alert timeline.
-- **Users** — search, status filters, quota rings, expiry, last seen, protocol badges; batch actions live in Django Admin.
+- **Users** — search, status filters, quota rings, expiry, last seen, protocol badges; console, API and CLI bulk actions.
 - **User detail** — quota/expiry editing, credential rotation, four subscription cards, QR, 30-day chart, audit.
 - **Inbounds** — four protocol cards with enable, port, certificate, Reality keys and apply state.
 - **Subscriptions** — masked tokens, reveal/rotate with audit.
@@ -368,7 +368,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-Prebuilt image: `ghcr.io/thzxxart/ostium-server:0.2.28`. Run
+Prebuilt image: `ghcr.io/thzxxart/ostium-server:0.2.29`. Run
 `docker compose pull` on first use, or `docker compose up -d --build` after
 local changes.
 
@@ -735,6 +735,6 @@ Inter is licensed under the SIL Open Font License 1.1.
 
 **One Linux box. One administrator. One universal subscription.**
 
-<sub>Ostium Server 0.2.28 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.29 · Made for the quiet corner of the internet.</sub>
 
 </div>

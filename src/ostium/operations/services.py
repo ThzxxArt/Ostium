@@ -124,3 +124,25 @@ def resolve_alert(fingerprint: str) -> None:
         acknowledged_at=now,
         resolved_at=now,
     )
+
+
+def quota_alert_fingerprints(user_id) -> tuple[str, str, str]:
+    return (f"quota:{user_id}:80", f"quota:{user_id}:90", f"quota:{user_id}:100")
+
+
+def resolve_quota_alerts(user_id) -> None:
+    """Resolve quota threshold/over-limit alerts for one user."""
+
+    fingerprints = quota_alert_fingerprints(user_id)
+    now = timezone.now()
+    Alert.objects.filter(fingerprint__in=fingerprints, resolved_at__isnull=True).update(
+        acknowledged_at=now,
+        resolved_at=now,
+    )
+
+
+def resolve_user_alerts(user_id) -> None:
+    """Resolve all per-user alerts before/after deleting a user."""
+
+    resolve_quota_alerts(user_id)
+    resolve_alert(f"user_expiring:{user_id}")

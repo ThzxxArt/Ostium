@@ -11,6 +11,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from ostium.operations.services import record_audit
+from ostium.operations.user_bulk import bulk_user_action
 from ostium.operations.user_data import (
     read_user_rows,
     render_traffic_export,
@@ -117,6 +118,8 @@ class Command(BaseCommand):
         action.add_argument("--enable", action="store_true")
         action.add_argument("--disable", action="store_true")
         action.add_argument("--reset-usage", action="store_true")
+        action.add_argument("--rotate-subscription", action="store_true")
+        action.add_argument("--rotate-credentials", action="store_true")
         action.add_argument("--delete", action="store_true")
 
     def handle(self, *args, **options):
@@ -351,6 +354,10 @@ class Command(BaseCommand):
             else "enable"
             if options["enable"]
             else "reset-usage"
+            if options["reset_usage"]
+            else "rotate-subscription"
+            if options["rotate_subscription"]
+            else "rotate-credentials"
         )
         if action == "delete" and not options["yes"] and not options["dry_run"]:
             raise CommandError("--delete requires --yes.")
@@ -360,17 +367,5 @@ class Command(BaseCommand):
         if options["dry_run"]:
             self.stdout.write(f"Would {action} {len(users)} user(s): {', '.join(user.name for user in users[:50])}")
             return
-        for user in users:
-            if action == "delete":
-                user.delete()
-            elif action == "disable":
-                user.disable()
-            elif action == "enable":
-                user.enable()
-            else:
-                user.reset_usage()
-        record_audit(
-            action="user.bulk",
-            detail={"action": action, "status": status, "count": len(users)},
-        )
-        self.stdout.write(self.style.SUCCESS(f"{action} applied to {len(users)} user(s)."))
+        outcome = bulk_user_action(action, users, source="cli")
+        self.stdout.write(self.style.SUCCESS(f"{action} applied to {outcome.count} user(s)."))

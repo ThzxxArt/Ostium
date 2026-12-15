@@ -19,6 +19,7 @@ ostium token create ci --scope read --expires 90
 | Health | `GET /healthz`、`/readyz`、`/metrics`（无需 key） |
 | Users | `GET/POST /users`、`GET/PATCH/DELETE /users/{id}` |
 | User actions | `POST /users/{id}/rotate`、`/reset-usage`、`GET /usage` |
+| User bulk | `POST /users/bulk`（`action` + `ids`，可选 `dry_run`） |
 | Subscriptions | `GET /users/{id}/subscription`、`POST .../subscription/reveal`、`POST .../subscription/rotate` |
 | User data | `GET /users/export?fmt=json|csv&status=&q=`、`POST /users/import`、`GET /users/{id}/traffic?days=30` |
 | Inbounds | `GET /inbounds`、`GET/PATCH /inbounds/{kind}`、`POST /inbounds/{kind}/reality-keys` |
@@ -68,7 +69,16 @@ curl -s -X POST -H "Authorization: Api-Key $OSTIUM_API_KEY" \
 
 curl -s -X POST -H "Authorization: Api-Key $OSTIUM_API_KEY" \
   http://127.0.0.1:8000/api/v1/users/<uuid>/subscription/reveal
+
+curl -s -X POST -H "Authorization: Api-Key $OSTIUM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"disable","ids":["<uuid-1>","<uuid-2>"],"dry_run":true}' \
+  http://127.0.0.1:8000/api/v1/users/bulk
 ```
+
+批量动作：`enable`、`disable`、`reset-usage`、`rotate-subscription`、
+`rotate-credentials`、`delete`。响应包含 `count` 与不存在的 `missing` id 列表；
+不改动用户的 `dry_run` 不写审计。
 
 ## 限速
 

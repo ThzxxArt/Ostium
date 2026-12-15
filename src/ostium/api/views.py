@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 
 from constance import config as runtime_config
@@ -22,6 +23,7 @@ from ostium.engine.clash import ClashClient, ClashError
 from ostium.engine.runtime import read_usage
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
 from ostium.operations.services import acknowledge_alert, record_audit
+from ostium.operations.user_bulk import BULK_AUDIT_ACTIONS, bulk_user_action
 from ostium.operations.user_data import render_user_export, traffic_rows
 from ostium.operations.user_import import import_user_rows
 from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, TrafficDaily
@@ -181,6 +183,37 @@ class UserViewSet(viewsets.ModelViewSet):
                 "skipped": outcome.skipped,
                 "errors": outcome.errors,
                 "dry_run": outcome.dry_run,
+            }
+        )
+
+    @action(detail=False, methods=["post"], url_path="bulk")
+    def bulk(self, request):
+        payload = request.data
+        if not isinstance(payload, dict):
+            return Response({"detail": "Expected a JSON object."}, status=status.HTTP_400_BAD_REQUEST)
+        action = str(payload.get("action") or "")
+        if action not in BULK_AUDIT_ACTIONS:
+            return Response({"detail": "Unknown bulk action."}, status=status.HTTP_400_BAD_REQUEST)
+        raw_ids = payload.get("ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response({"detail": "ids must be a non-empty list."}, status=status.HTTP_400_BAD_REQUEST)
+        ids: list[uuid.UUID] = []
+        for raw in raw_ids:
+            try:
+                ids.append(uuid.UUID(str(raw)))
+            except ValueError, TypeError, AttributeError:
+                return Response({"detail": "ids must be a list of user UUIDs."}, status=status.HTTP_400_BAD_REQUEST)
+        users = list(self.get_queryset().filter(pk__in=ids))
+        found = {user.pk for user in users}
+        missing = [str(item) for item in ids if item not in found]
+        dry_run = bool(payload.get("dry_run", False))
+        outcome = bulk_user_action(action, users, dry_run=dry_run, request=request, source="api")
+        return Response(
+            {
+                "action": action,
+                "count": outcome.count,
+                "missing": missing,
+                "dry_run": dry_run,
             }
         )
 
