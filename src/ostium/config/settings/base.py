@@ -247,8 +247,8 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Ostium Server API",
-    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.27.",
-    "VERSION": "0.2.27",
+    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.28.",
+    "VERSION": "0.2.28",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
@@ -312,6 +312,21 @@ CONSTANCE_CONFIG = {
         "Reject RFC1918, CGNAT, loopback, link-local and metadata destinations.",
         bool,
     ),
+    "tcp_fast_open": (
+        True,
+        "Enable TCP Fast Open on TCP listeners, the direct outbound and generated profiles.",
+        bool,
+    ),
+    "hysteria_ignore_client_bandwidth": (
+        False,
+        "Command Hysteria2 clients to use BBR congestion control instead of Hysteria CC.",
+        bool,
+    ),
+    "sniff_timeout_ms": (
+        100,
+        "Protocol sniffing timeout in milliseconds (20-1000).",
+        int,
+    ),
     "traffic_retention_days": (90, "Days of daily traffic history to keep.", int),
     "audit_retention_days": (365, "Days of audit events to keep.", int),
     "log_level": ("info", "sing-box log level: trace, debug, info, warn, error.", str),
@@ -331,7 +346,15 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "subscription_update_interval",
         "subscription_cache_mode",
     ),
-    "Network": ("server_dns_mode", "server_dns_doh_url", "block_private_egress", "log_level"),
+    "Network": (
+        "server_dns_mode",
+        "server_dns_doh_url",
+        "block_private_egress",
+        "tcp_fast_open",
+        "hysteria_ignore_client_bandwidth",
+        "sniff_timeout_ms",
+        "log_level",
+    ),
     "Security": ("maintenance_mode",),
     "Notifications": ("webhook_url", "webhook_secret", "email_enabled", "alert_email_to"),
     "Maintenance": (

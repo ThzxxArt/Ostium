@@ -21,6 +21,9 @@
 | `server_dns_mode` | str | auto | auto/doh/udp |
 | `server_dns_doh_url` | str | 1.1.1.1 | DoH |
 | `block_private_egress` | bool | true | 私网 ACL |
+| `tcp_fast_open` | bool | true | 服务端/直连/客户端 TCP Fast Open |
+| `hysteria_ignore_client_bandwidth` | bool | false | Hysteria2 强制 BBR |
+| `sniff_timeout_ms` | int | 100 | 协议嗅探超时（20–1000 ms） |
 | `traffic_retention_days` | int | 90 | 流量保留 |
 | `audit_retention_days` | int | 365 | 审计保留 |
 | `log_level` | str | info | sing-box 日志 |

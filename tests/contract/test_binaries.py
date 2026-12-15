@@ -13,7 +13,7 @@ from django.conf import settings
 from ostium.engine.config import generate_config, write_config
 from ostium.proxy.models import Inbound
 from ostium.subscriptions.endpoints import build_endpoints
-from ostium.subscriptions.renderers import render_clash, render_singbox
+from ostium.subscriptions.renderers import ProfileOptions, render_clash, render_singbox
 
 pytestmark = pytest.mark.contract
 
@@ -90,6 +90,22 @@ def test_client_singbox_contract(singbox, proxy_user, all_inbounds, tmp_path):
 
 
 @pytest.mark.django_db
+def test_client_singbox_tuning_contract(singbox, proxy_user, all_inbounds, tmp_path):
+    endpoints = build_endpoints(proxy_user, "vpn.example.com")
+    path = tmp_path / "client-tuned.json"
+    path.write_text(
+        render_singbox(endpoints, ProfileOptions(tcp_fast_open=True, multiplex=True)),
+        encoding="utf-8",
+    )
+    proc = subprocess.run([singbox, "check", "-c", str(path)], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(path.read_text())
+    assert payload["outbounds"][0]["tcp_fast_open"] is True
+    assert "multiplex" not in payload["outbounds"][0]
+    assert payload["outbounds"][2]["multiplex"]["enabled"] is True
+
+
+@pytest.mark.django_db
 def test_clash_contract(mihomo, proxy_user, all_inbounds, tmp_path):
     endpoints = build_endpoints(proxy_user, "vpn.example.com")
     path = tmp_path / "config.yaml"
@@ -97,5 +113,17 @@ def test_clash_contract(mihomo, proxy_user, all_inbounds, tmp_path):
     # The profile must not require an external GeoIP/geosite database. Running
     # without a data dir catches accidental GEOIP rules, which make mihomo try
     # to download MMDB and fail on restricted networks.
+    proc = subprocess.run([mihomo, "-t", "-f", str(path)], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@pytest.mark.django_db
+def test_clash_tuning_contract(mihomo, proxy_user, all_inbounds, tmp_path):
+    endpoints = build_endpoints(proxy_user, "vpn.example.com")
+    path = tmp_path / "config-tuned.yaml"
+    path.write_text(
+        render_clash(endpoints, ProfileOptions(tcp_fast_open=True, multiplex=True)),
+        encoding="utf-8",
+    )
     proc = subprocess.run([mihomo, "-t", "-f", str(path)], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stdout + proc.stderr

@@ -74,6 +74,19 @@ def test_subscription_cache_mode_validation():
         coerce_setting("subscription_cache_mode", "public")
 
 
+def test_network_tuning_setting_validation():
+    from ostium.operations.runtime_settings import SettingValidationError, coerce_setting
+
+    assert coerce_setting("sniff_timeout_ms", "150") == 150
+    assert coerce_setting("tcp_fast_open", True) is True
+    with pytest.raises(SettingValidationError):
+        coerce_setting("sniff_timeout_ms", "5")
+    with pytest.raises(SettingValidationError):
+        coerce_setting("sniff_timeout_ms", "2000")
+    with pytest.raises(SettingValidationError):
+        coerce_setting("tcp_fast_open", "yes")
+
+
 @pytest.mark.django_db
 def test_settings_form_validation(settings):
     form = SettingsForm(
@@ -85,6 +98,7 @@ def test_settings_form_validation(settings):
             "log_level": "info",
             "subscription_update_interval": "24",
             "subscription_cache_mode": "no_store",
+            "sniff_timeout_ms": "100",
             "traffic_retention_days": "90",
             "audit_retention_days": "365",
             "auto_backup_keep": "7",
@@ -104,6 +118,9 @@ def test_settings_form_saves(settings):
             "public_base_url": "https://vpn.example.com/",
             "server_dns_mode": "udp",
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
+            "tcp_fast_open": "on",
+            "hysteria_ignore_client_bandwidth": "on",
+            "sniff_timeout_ms": "150",
             "log_level": "debug",
             "subscription_update_interval": "12",
             "subscription_cache_mode": "revalidate",
@@ -119,6 +136,9 @@ def test_settings_form_saves(settings):
 
     assert config.server_name == "Unit"
     assert config.public_base_url == "https://vpn.example.com"
+    assert config.tcp_fast_open is True
+    assert config.hysteria_ignore_client_bandwidth is True
+    assert config.sniff_timeout_ms == 150
 
 
 @pytest.mark.django_db
@@ -128,6 +148,8 @@ def test_settings_template_receives_bound_fields_with_chinese_labels():
     assert isinstance(field, BoundField)
     assert field.label == "服务器名称"
     assert "阻止私网出口" in form.fields["block_private_egress"].label
+    assert form.fields["tcp_fast_open"].label == "启用 TCP Fast Open"
+    assert form.fields["sniff_timeout_ms"].label == "协议嗅探超时（毫秒）"
 
 
 class _Noop:

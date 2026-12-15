@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Image version tag, e.g. 0.2.27"
+        description: "Image version tag, e.g. 0.2.28"
         required: true
 
 permissions:

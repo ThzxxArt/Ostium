@@ -18,6 +18,21 @@ Ostium 只提供通用标准订阅，不使用私有格式。
 别名：`format=`、`flag=` 等价 `target=`；`base64` 等价默认；
 `sing-box` 等价 `singbox`；`clash-meta`/`clash.meta` 等价 `clash`。
 
+## 低延迟参数
+
+仅 Clash / sing-box 订阅生效，可附加在查询参数中：
+
+- `tfo=1`（别名 `tcp_fast_open=1`）：为 TCP 节点启用 TCP Fast Open；
+- `mux=1`（别名 `multiplex=1`）：为 Trojan / Shadowsocks 2022 启用 h2mux 多路复用。
+
+```text
+/sub/<token>?target=singbox&tfo=1&mux=1
+/sub/<token>/clash?tfo=1&mux=1
+```
+
+VLESS XTLS Vision 与 Hysteria2 不启用 mux；Hysteria2 是 UDP，不启用 TFO。
+不追加参数时订阅内容保持原样。
+
 ## 客户端
 
 | 客户端 | 使用链接 |
@@ -73,7 +88,8 @@ X-Robots-Tag: noindex, nofollow
   `DOMAIN-SUFFIX,cn,DIRECT`、`MATCH,Ostium`。订阅只包含 `proxies`、
   `proxy-groups`、`rules`；DNS、端口、运行模式、IPv6 由客户端管理。
 - **sing-box**：完整客户端配置，mixed 入站 `127.0.0.1:7890`，不启用 TUN；
-  默认不覆盖客户端 DNS。
+  默认不覆盖客户端 DNS。`tfo=1` 在 TCP 出站写入 `tcp_fast_open`，`mux=1`
+  为 Trojan / SS2022 写入 `multiplex`（h2mux）。
 - **URI**：便于复制单节点。
 
 默认不依赖 `GEOIP` / `GEOSITE` 数据库，因此缺少 MMDB 的客户端也能加载。

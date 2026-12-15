@@ -5,6 +5,19 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 这样可以直接复用已有的 PyPI 项目和 `release.yml` trusted publisher，
 不需要为 0.2.x 新建项目名。
 
+## 0.2.28 发布记录
+
+2026-12-15 已完成全量发布：
+
+- PyPI：https://pypi.org/project/ostium-ctl/0.2.28/
+- GHCR：`ghcr.io/thzxxart/ostium-server:0.2.28` / `:latest`
+- GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.28
+- tag：`v0.2.28`
+
+本版聚焦网络加速：安装器启用 BBR/fq/TCP Fast Open 内核调优，doctor 增加
+TCP acceleration 检查；服务端新增 TCP Fast Open、嗅探超时和 Hysteria2 BBR
+设置；订阅支持 `tfo=1` / `mux=1` 低延迟参数。
+
 ## 0.2.27 发布记录
 
 2026-12-02 已完成全量发布：
@@ -405,7 +418,7 @@ PyPI wheel **不包含**：
 
 所以：
 
-- 只想在 Python 项目里使用 `ostium` 命令：可以 `pip install ostium-ctl==0.2.27`。
+- 只想在 Python 项目里使用 `ostium` 命令：可以 `pip install ostium-ctl==0.2.28`。
 - 要部署完整服务端：使用 [一键在线安装](../tutorials/from-zero.md) 或源码
   `install.sh`，它会同时安装部署资产。
 
@@ -421,7 +434,7 @@ uv build
 检查 wheel：
 
 ```bash
-unzip -l dist/ostium_ctl-0.2.27-py3-none-any.whl | head
+unzip -l dist/ostium_ctl-0.2.28-py3-none-any.whl | head
 ```
 
 ## GitHub Actions 可信发布
@@ -444,7 +457,7 @@ Publishing 设置中补上；GitHub 仓库的 `pypi` environment 已经存在。
 
 ```text
 Actions -> release -> Run workflow
-  version: 0.2.27
+  version: 0.2.28
   publish_pypi: true
 ```
 
@@ -471,7 +484,7 @@ UV_PUBLISH_TOKEN=... uv publish
 
 ```bash
 python -m venv /tmp/ostium-pypi
-/tmp/ostium-pypi/bin/pip install ostium-ctl==0.2.27
+/tmp/ostium-pypi/bin/pip install ostium-ctl==0.2.28
 OSTIUM_DEBUG=1 OSTIUM_DATA_DIR=/tmp/ostium-pypi-data \
   /tmp/ostium-pypi/bin/ostium help
 ```

@@ -98,6 +98,19 @@ def test_static_source_and_chart_bundle_are_production_safe() -> None:
     assert "sourceMappingURL" not in chart
 
 
+def test_installer_applies_tcp_acceleration() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert "tune_network" in script
+    assert "tune_tcp" in script
+    assert "99-ostium-network.conf" in script
+    assert "net.core.default_qdisc = fq" in script
+    assert "net.ipv4.tcp_congestion_control = bbr" in script
+    assert "net.ipv4.tcp_fastopen" in script
+    assert "net.ipv4.tcp_slow_start_after_idle = 0" in script
+    assert "grep -qw bbr" in script
+    assert script.count("tune_network") >= 3
+
+
 def test_installer_restores_umask_and_normalizes_venv_permissions() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     assert 'old_umask="$(umask)"' in script

@@ -148,6 +148,8 @@ def test_settings_save(admin_client):
             "server_dns_mode": "auto",
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
             "block_private_egress": "on",
+            "tcp_fast_open": "on",
+            "sniff_timeout_ms": "150",
             "log_level": "info",
             "webhook_url": "",
             "webhook_secret": "",
@@ -160,3 +162,5 @@ def test_settings_save(admin_client):
     from constance import config
 
     assert config.server_name == "My Ostium"
+    assert config.tcp_fast_open is True
+    assert config.sniff_timeout_ms == 150

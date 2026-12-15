@@ -14,7 +14,7 @@ from django_ratelimit.decorators import ratelimit
 from ostium.proxy.models import ProxyUser, hash_subscription_token
 
 from .endpoints import build_endpoints
-from .renderers import content_type_for, extension_for, render
+from .renderers import ProfileOptions, content_type_for, extension_for, render
 from .services import normalize_target, profile_title_header, public_host, userinfo_header
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
@@ -47,6 +47,21 @@ def _token_limited(token_hash: str) -> bool:
     return count > TOKEN_RATE
 
 
+def _flag(request: HttpRequest, *names: str) -> bool:
+    for name in names:
+        value = request.GET.get(name)
+        if value is not None and value.strip().lower() in {"1", "true", "yes", "on"}:
+            return True
+    return False
+
+
+def _profile_options(request: HttpRequest) -> ProfileOptions:
+    return ProfileOptions(
+        tcp_fast_open=_flag(request, "tfo", "tcp_fast_open"),
+        multiplex=_flag(request, "mux", "multiplex"),
+    )
+
+
 @require_safe
 @ratelimit(key="ip", rate=IP_RATE, block=False)
 def subscription(request: HttpRequest, token: str, path_target: str | None = None) -> HttpResponse:
@@ -75,7 +90,7 @@ def subscription(request: HttpRequest, token: str, path_target: str | None = Non
     if not endpoints:
         return _text("No enabled inbound is available for this subscription.", 403)
 
-    body = render(target, endpoints)
+    body = render(target, endpoints, _profile_options(request))
     response = HttpResponse(body, content_type=content_type_for(target))
     filename = f"ostium-{user.name}.{extension_for(target)}"
     ascii_name = re.sub(r"[^A-Za-z0-9_.-]", "_", filename)

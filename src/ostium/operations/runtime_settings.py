@@ -83,6 +83,7 @@ def coerce_setting(key: str, value):
             "traffic_retention_days": (1, 3650),
             "audit_retention_days": (1, 3650),
             "auto_backup_keep": (1, 100),
+            "sniff_timeout_ms": (20, 1000),
         }
         if key in limits:
             low, high = limits[key]

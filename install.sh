@@ -2,7 +2,7 @@
 # Ostium Server installer for Linux + systemd.
 set -euo pipefail
 
-VERSION="0.2.27"
+VERSION="0.2.28"
 RELEASE_VERSION="${OSTIUM_RELEASE_VERSION:-$VERSION}"
 SINGBOX_VERSION="1.14.4"
 SINGBOX_TAGS="with_quic,with_utls,with_clash_api,with_v2ray_api,badlinkname,tfogo_checklinkname0"
@@ -43,7 +43,7 @@ Options:
   --domain DOMAIN      Public hostname; configures Caddy and subscription URLs
   --with-caddy         Install and configure Caddy on 8443
   --no-service         Prepare files but do not enable systemd units
-  --version VERSION    Release version to install (default: 0.2.27)
+  --version VERSION    Release version to install (default: 0.2.28)
   --from-source        Build/install from source instead of release assets
   --wheel PATH         Install a specific wheel
   --pypi               Install ostium-ctl from PyPI (requires a published release)
@@ -157,6 +157,51 @@ EOF
   chmod 0644 "$config"
   sysctl --system >/dev/null 2>&1 || warn "Could not apply UDP buffer settings from $config."
   log "UDP buffers: rmem_max=$target_rmem wmem_max=$target_wmem"
+}
+
+tune_tcp() {
+  # BBR + fq materially improves throughput on lossy TCP paths (VLESS/Trojan/SS).
+  # Skip cleanly when the running kernel was built without BBR.
+  [ -r /proc/sys/net/ipv4/tcp_congestion_control ] || return 0
+  command -v sysctl >/dev/null 2>&1 || { warn "sysctl is unavailable; TCP tuning skipped."; return 0; }
+  if command -v modprobe >/dev/null 2>&1; then
+    modprobe tcp_bbr 2>/dev/null || true
+    modprobe sch_fq 2>/dev/null || true
+  fi
+  local available fastopen somaxconn backlog config
+  available="$(cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true)"
+  if ! printf '%s\n' "$available" | grep -qw bbr; then
+    warn "BBR is not available in this kernel; TCP tuning skipped."
+    return 0
+  fi
+  fastopen="$(sysctl -n net.ipv4.tcp_fastopen 2>/dev/null || echo 0)"
+  somaxconn="$(sysctl -n net.core.somaxconn 2>/dev/null || echo 0)"
+  backlog="$(sysctl -n net.core.netdev_max_backlog 2>/dev/null || echo 0)"
+  case "$fastopen" in *[!0-9]*|"") fastopen=0 ;; esac
+  case "$somaxconn" in *[!0-9]*|"") somaxconn=0 ;; esac
+  case "$backlog" in *[!0-9]*|"") backlog=0 ;; esac
+  [ "$fastopen" -lt 3 ] && fastopen=3
+  [ "$somaxconn" -lt 4096 ] && somaxconn=4096
+  [ "$backlog" -lt 4096 ] && backlog=4096
+  config=/etc/sysctl.d/99-ostium-network.conf
+  install -d -m 0755 /etc/sysctl.d
+  cat > "$config" <<EOF
+# Ostium TCP acceleration
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.ipv4.tcp_fastopen = $fastopen
+net.ipv4.tcp_slow_start_after_idle = 0
+net.core.somaxconn = $somaxconn
+net.core.netdev_max_backlog = $backlog
+EOF
+  chmod 0644 "$config"
+  sysctl --system >/dev/null 2>&1 || warn "Could not apply TCP tuning settings from $config."
+  log "TCP tuning: congestion_control=bbr default_qdisc=fq tcp_fastopen=$fastopen slow_start_after_idle=0"
+}
+
+tune_network() {
+  tune_udp_buffers
+  tune_tcp
 }
 
 prepare_release_assets() {
@@ -543,7 +588,7 @@ health_check() {
 
 do_install() {
   install_packages
-  tune_udp_buffers
+  tune_network
   if [ "$FROM_SOURCE" -eq 1 ]; then
     prepare_source
   else
@@ -570,7 +615,7 @@ do_install() {
 
 do_upgrade() {
   install_packages
-  tune_udp_buffers
+  tune_network
   [ -f "$CONF_DIR/ostium.env" ] || die "No existing installation found at $CONF_DIR/ostium.env."
   install_uv
   if grep -q '^OSTIUM_BACKUP_PASSWORD=..' "$CONF_DIR/ostium.env" || [ -s "$DATA_DIR/secrets/backup-password" ]; then

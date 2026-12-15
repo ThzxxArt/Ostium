@@ -3,6 +3,25 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.28 — 2026-12-15
+
+### Added
+
+- Installer TCP acceleration: BBR congestion control, `fq` qdisc, TCP Fast
+  Open, `slow_start_after_idle=0`, and raised listen/backlog queues when the
+  kernel supports BBR.
+- `ostium doctor` "TCP acceleration" check for BBR/fq/TCP Fast Open tuning.
+- Server-side tuning settings: `tcp_fast_open`, `sniff_timeout_ms`, and
+  `hysteria_ignore_client_bandwidth`; applied to sing-box listeners, direct
+  outbound, sniff rule and Hysteria2 inbound.
+- Subscription low-latency query flags `tfo=1` and `mux=1` for Clash / sing-box
+  profiles (mux applies to Trojan and Shadowsocks 2022 only).
+
+### Fixed
+
+- Protocol sniffing now uses an explicit configurable timeout (default 100 ms)
+  instead of sing-box's conservative 300 ms default.
+
 ## 0.2.27 — 2026-12-02
 
 ### Added

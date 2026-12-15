@@ -25,9 +25,43 @@ class ProfileOptions:
     routing: str = "cn-direct"  # cn-direct | global
     include_client_settings: bool = False
     include_geodata: bool = False
+    tcp_fast_open: bool = False
+    multiplex: bool = False
 
 
 DEFAULT_PROFILE = ProfileOptions()
+
+_TCP_PROTOCOLS = frozenset({"vless", "trojan", "shadowsocks"})
+# XTLS Vision has its own multiplexing and Hysteria2 is UDP, so smux-style
+# multiplexing is only offered for Trojan and Shadowsocks 2022.
+_MUX_PROTOCOLS = frozenset({"trojan", "shadowsocks"})
+_MUX_STREAMS = 8
+
+
+def _apply_clash_tuning(proxy: dict, protocol: str, options: ProfileOptions) -> dict:
+    if options.tcp_fast_open and protocol in _TCP_PROTOCOLS:
+        proxy["tfo"] = True
+    if options.multiplex and protocol in _MUX_PROTOCOLS:
+        proxy["smux"] = {
+            "enabled": True,
+            "protocol": "h2mux",
+            "max-connections": _MUX_STREAMS,
+            "padding": True,
+        }
+    return proxy
+
+
+def _apply_singbox_tuning(outbound: dict, protocol: str, options: ProfileOptions) -> dict:
+    if options.tcp_fast_open and protocol in _TCP_PROTOCOLS:
+        outbound["tcp_fast_open"] = True
+    if options.multiplex and protocol in _MUX_PROTOCOLS:
+        outbound["multiplex"] = {
+            "enabled": True,
+            "protocol": "h2mux",
+            "max_streams": _MUX_STREAMS,
+            "padding": True,
+        }
+    return outbound
 
 
 def render_uri_list(endpoints: list[Endpoint]) -> str:
@@ -65,7 +99,9 @@ def render_clash(endpoints: list[Endpoint], options: ProfileOptions | None = Non
     # shipping them overrides the user's settings and can make imports fail on
     # clients whose defaults or ports differ.
     config = {
-        "proxies": [endpoint.to_clash_proxy() for endpoint in endpoints],
+        "proxies": [
+            _apply_clash_tuning(endpoint.to_clash_proxy(), endpoint.protocol, options) for endpoint in endpoints
+        ],
         "proxy-groups": [
             {
                 "name": "Ostium",
@@ -133,7 +169,9 @@ def render_singbox(endpoints: list[Endpoint], options: ProfileOptions | None = N
     options = options or DEFAULT_PROFILE
     names = _proxy_names(endpoints)
     stable_names = [endpoint.name for endpoint in endpoints if endpoint.protocol != "hysteria2"]
-    outbounds: list[dict] = [endpoint.to_singbox_outbound() for endpoint in endpoints]
+    outbounds: list[dict] = [
+        _apply_singbox_tuning(endpoint.to_singbox_outbound(), endpoint.protocol, options) for endpoint in endpoints
+    ]
     outbounds.append(
         {
             "type": "urltest",

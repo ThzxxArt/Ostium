@@ -43,6 +43,22 @@ def _kernel_udp_buffer(name: str) -> int | None:
         return None
 
 
+def _kernel_tcp_tuning() -> dict[str, str]:
+    values: dict[str, str] = {}
+    files = {
+        "congestion_control": "/proc/sys/net/ipv4/tcp_congestion_control",
+        "default_qdisc": "/proc/sys/net/core/default_qdisc",
+        "fastopen": "/proc/sys/net/ipv4/tcp_fastopen",
+        "slow_start_after_idle": "/proc/sys/net/ipv4/tcp_slow_start_after_idle",
+    }
+    for key, path in files.items():
+        try:
+            values[key] = Path(path).read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+    return values
+
+
 def _entrypoint_checks(entrypoint: dict) -> list[Check]:
     if not entrypoint.get("configured"):
         return [
@@ -260,6 +276,39 @@ def run_doctor(*, entrypoint: dict | None = None) -> list[dict]:
         )
     else:
         checks.append(Check("UDP buffers", "pass", f"rmem_max={rmem}, wmem_max={wmem}."))
+
+    tcp = _kernel_tcp_tuning()
+    congestion = tcp.get("congestion_control", "")
+    qdisc = tcp.get("default_qdisc", "")
+    fastopen = tcp.get("fastopen", "")
+    slow_start = tcp.get("slow_start_after_idle", "")
+    if not congestion:
+        checks.append(
+            Check(
+                "TCP acceleration",
+                "warn",
+                "Could not read /proc/sys/net/ipv4 TCP tuning.",
+                "Run the installer (upgrade) or set BBR/fq/TCP Fast Open manually.",
+            )
+        )
+    elif congestion == "bbr" and qdisc == "fq" and fastopen == "3" and slow_start == "0":
+        checks.append(
+            Check(
+                "TCP acceleration",
+                "pass",
+                f"congestion_control=bbr, default_qdisc=fq, tcp_fastopen={fastopen}.",
+            )
+        )
+    else:
+        checks.append(
+            Check(
+                "TCP acceleration",
+                "warn",
+                f"congestion_control={congestion or '?'}, default_qdisc={qdisc or '?'}, "
+                f"tcp_fastopen={fastopen or '?'}, slow_start_after_idle={slow_start or '?'}.",
+                "Run the installer (upgrade) or write /etc/sysctl.d/99-ostium-network.conf and run sysctl --system.",
+            )
+        )
 
     ok, message = verify_binary()
     checks.append(

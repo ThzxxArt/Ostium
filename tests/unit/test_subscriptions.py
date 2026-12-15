@@ -164,6 +164,44 @@ def test_singbox_json(proxy_user, all_inbounds):
 
 
 @pytest.mark.django_db
+def test_profile_tuning_options(proxy_user, all_inbounds):
+    endpoints = build_endpoints(proxy_user, "vpn.example.com")
+    default_clash = yaml.safe_load(render_clash(endpoints))
+    assert all("tfo" not in proxy and "smux" not in proxy for proxy in default_clash["proxies"])
+    default_singbox = json.loads(render_singbox(endpoints))
+    assert all(
+        "tcp_fast_open" not in outbound and "multiplex" not in outbound for outbound in default_singbox["outbounds"][:4]
+    )
+
+    options = ProfileOptions(tcp_fast_open=True, multiplex=True)
+    clash = yaml.safe_load(render_clash(endpoints, options))
+    proxies = {proxy["type"]: proxy for proxy in clash["proxies"]}
+    assert proxies["vless"]["tfo"] is True
+    assert "smux" not in proxies["vless"]
+    assert proxies["trojan"]["tfo"] is True
+    assert proxies["trojan"]["smux"]["enabled"] is True
+    assert proxies["trojan"]["smux"]["protocol"] == "h2mux"
+    assert proxies["ss"]["tfo"] is True
+    assert proxies["ss"]["smux"]["max-connections"] == 8
+    assert "tfo" not in proxies["hysteria2"]
+    assert "smux" not in proxies["hysteria2"]
+
+    singbox = json.loads(render_singbox(endpoints, options))
+    outbounds = singbox["outbounds"][:4]
+    assert outbounds[0]["type"] == "vless"
+    assert outbounds[0]["tcp_fast_open"] is True
+    assert "multiplex" not in outbounds[0]
+    assert outbounds[1]["type"] == "hysteria2"
+    assert "tcp_fast_open" not in outbounds[1]
+    assert "multiplex" not in outbounds[1]
+    assert outbounds[2]["type"] == "trojan"
+    assert outbounds[2]["tcp_fast_open"] is True
+    assert outbounds[2]["multiplex"]["enabled"] is True
+    assert outbounds[3]["type"] == "shadowsocks"
+    assert outbounds[3]["multiplex"]["protocol"] == "h2mux"
+
+
+@pytest.mark.django_db
 def test_render_dispatch(proxy_user, all_inbounds):
     endpoints = build_endpoints(proxy_user, "vpn.example.com")
     for target in ("base64", "uri", "clash", "singbox"):

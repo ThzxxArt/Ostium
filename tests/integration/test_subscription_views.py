@@ -68,6 +68,29 @@ def test_profiles_do_not_override_client_dns(client, proxy_user, vless_inbound):
 
 
 @pytest.mark.django_db
+def test_profile_tuning_query_parameters(client, proxy_user, inbounds):
+    import json
+
+    import yaml
+
+    default = json.loads(client.get(url(proxy_user, "?target=singbox")).content)
+    assert "tcp_fast_open" not in default["outbounds"][0]
+
+    response = client.get(url(proxy_user, "/singbox?tfo=1&mux=1"))
+    payload = json.loads(response.content)
+    assert payload["outbounds"][0]["type"] == "vless"
+    assert payload["outbounds"][0]["tcp_fast_open"] is True
+    assert "multiplex" not in payload["outbounds"][0]
+    assert payload["outbounds"][1]["type"] == "shadowsocks"
+    assert payload["outbounds"][1]["tcp_fast_open"] is True
+    assert payload["outbounds"][1]["multiplex"]["enabled"] is True
+    clash = yaml.safe_load(client.get(url(proxy_user, "/clash?tcp_fast_open=1&multiplex=1")).content)
+    assert any(proxy.get("tfo") for proxy in clash["proxies"])
+    assert any(proxy.get("smux", {}).get("enabled") for proxy in clash["proxies"])
+    assert "tcp_fast_open" not in json.loads(client.get(url(proxy_user, "/singbox?tfo=0")).content)["outbounds"][0]
+
+
+@pytest.mark.django_db
 def test_revalidate_mode_supports_etag_304(client, proxy_user, vless_inbound):
     from constance import config
 

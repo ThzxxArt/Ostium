@@ -62,7 +62,7 @@ www.amazon.com / www.bing.com / www.samsung.com ...
 Hysteria2 默认带 salamander 混淆。没有混淆时健康页会显示「注意」；轮换混淆
 后现有客户端会失效，需要重新导入订阅。
 
-### UDP 缓冲
+### UDP 缓冲与 TCP 加速
 
 Hysteria2 使用 QUIC/UDP。安装器会写入：
 
@@ -72,15 +72,44 @@ net.core.rmem_max = 16777216
 net.core.wmem_max = 16777216
 ```
 
+TCP 线路（VLESS / Trojan / SS2022）由安装器启用 BBR 与 fq，并打开 TCP Fast
+Open、关闭空闲后的慢启动：
+
+```conf
+# /etc/sysctl.d/99-ostium-network.conf
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.ipv4.tcp_fastopen = 3
+net.ipv4.tcp_slow_start_after_idle = 0
+net.core.somaxconn = 4096
+net.core.netdev_max_backlog = 4096
+```
+
+安装与升级都会执行；内核不支持 BBR 时只给出警告并跳过 TCP 调优。
+`somaxconn`、`netdev_max_backlog` 与 `tcp_fastopen` 不会低于已有值。
+
 `ostium doctor` 会检查：
 
 ```text
-UDP buffers   PASS/WARN
-Hysteria2     PASS/WARN/FAIL
+UDP buffers       PASS/WARN
+TCP acceleration  PASS/WARN
+Hysteria2         PASS/WARN/FAIL
 ```
 
-`UDP buffers` 低于 8 MiB 时提示调整；Hysteria2 未监听、证书异常或缺少
-salamander 混淆时给出对应建议。
+`UDP buffers` 低于 8 MiB 时提示调整；`TCP acceleration` 需要同时满足
+`bbr`、`fq`、`tcp_fastopen=3`、`slow_start_after_idle=0`，否则提示运行安装器
+升级或手动写入 `/etc/sysctl.d/99-ostium-network.conf`；Hysteria2 未监听、
+证书异常或缺少 salamander 混淆时给出对应建议。
+
+控制台「设置 → 网络与 DNS」还可调整：
+
+- `tcp_fast_open`：为 TCP 监听、直连出站与生成的客户端配置启用 TFO；
+- `sniff_timeout_ms`：协议嗅探超时，默认 100 ms（20–1000）；
+- `hysteria_ignore_client_bandwidth`：让 Hysteria2 客户端改用 BBR 而不是
+  Hysteria 拥塞控制（默认关闭，保持原有行为）。
+
+客户端订阅可在链接后追加 `tfo=1` 与 `mux=1`，详见
+[订阅](../subscriptions.md)。
 
 ### 多线互备
 

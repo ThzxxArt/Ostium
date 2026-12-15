@@ -53,7 +53,7 @@
                     {% for key in groups.Network %}
                         {% with field=form|get_item:key %}
                             {% if field %}
-                                <div class="field {% if key == 'server_dns_doh_url' or key == 'block_private_egress' %}full{% endif %}">
+                                <div class="field {% if key == 'server_dns_doh_url' or key == 'block_private_egress' or key == 'tcp_fast_open' or key == 'hysteria_ignore_client_bandwidth' %}full{% endif %}">
                                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                     {{ field }}
                                     {{ field.errors }}
@@ -63,7 +63,7 @@
                         {% endwith %}
                     {% endfor %}
                 </div>
-                <div class="panel-foot">auto：探测 DoH，失败回退 UDP；doh：失败则拒绝应用；udp：不探测。</div>
+                <div class="panel-foot">auto：探测 DoH，失败回退 UDP；doh：失败则拒绝应用；udp：不探测。TCP 加速与嗅探超时保存后自动重载 sing-box。</div>
             </section>
             <section class="panel settings-section" id="security">
                 <div class="panel-head"><div class="panel-title">{% icon "shield" %} 安全</div></div>

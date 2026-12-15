@@ -108,6 +108,42 @@ def test_doctor_udp_buffer_warning(monkeypatch):
 
 
 @pytest.mark.django_db
+def test_doctor_tcp_acceleration(monkeypatch):
+    monkeypatch.setattr(
+        doctor_module,
+        "_kernel_tcp_tuning",
+        lambda: {
+            "congestion_control": "bbr",
+            "default_qdisc": "fq",
+            "fastopen": "3",
+            "slow_start_after_idle": "0",
+        },
+    )
+    checks = run_doctor()
+    names = {check["name"]: check["status"] for check in checks}
+    assert names["TCP acceleration"] == "pass"
+
+    monkeypatch.setattr(
+        doctor_module,
+        "_kernel_tcp_tuning",
+        lambda: {
+            "congestion_control": "cubic",
+            "default_qdisc": "fq_codel",
+            "fastopen": "1",
+            "slow_start_after_idle": "1",
+        },
+    )
+    checks = run_doctor()
+    names = {check["name"]: check["status"] for check in checks}
+    assert names["TCP acceleration"] == "warn"
+
+    monkeypatch.setattr(doctor_module, "_kernel_tcp_tuning", lambda: {})
+    checks = run_doctor()
+    names = {check["name"]: check["status"] for check in checks}
+    assert names["TCP acceleration"] == "warn"
+
+
+@pytest.mark.django_db
 def test_doctor_hysteria_check(monkeypatch, inbounds, certificate):
     from ostium.proxy.health import InboundHealth
     from ostium.proxy.models import Inbound

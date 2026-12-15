@@ -94,3 +94,39 @@ def test_shadowsocks_uses_user_keys(proxy_user, inbounds):
     ss = next(item for item in result.config["inbounds"] if item["type"] == "shadowsocks")
     assert ss["users"][0]["password"] == proxy_user.ss_password
     assert ss["password"] == Inbound.objects.get(kind="shadowsocks").params["server_key"]
+
+
+@pytest.mark.django_db
+def test_network_tuning_settings(proxy_user, inbounds, certificate):
+    from constance import config
+
+    hysteria = Inbound.objects.get(kind="hysteria2")
+    hysteria.certificate = certificate
+    hysteria.enabled = True
+    hysteria.save()
+
+    result = generate_config(probe_dns=False)
+    blocks = {block["type"]: block for block in result.config["inbounds"]}
+    assert blocks["vless"]["tcp_fast_open"] is True
+    assert blocks["shadowsocks"]["tcp_fast_open"] is True
+    assert "tcp_fast_open" not in blocks["hysteria2"]
+    assert "ignore_client_bandwidth" not in blocks["hysteria2"]
+    direct = next(item for item in result.config["outbounds"] if item["tag"] == "direct")
+    assert direct["tcp_fast_open"] is True
+    assert result.config["route"]["rules"][0] == {"action": "sniff", "timeout": "100ms"}
+
+    config.tcp_fast_open = False
+    config.sniff_timeout_ms = 250
+    config.hysteria_ignore_client_bandwidth = True
+    result = generate_config(probe_dns=False)
+    blocks = {block["type"]: block for block in result.config["inbounds"]}
+    assert "tcp_fast_open" not in blocks["vless"]
+    assert "tcp_fast_open" not in blocks["shadowsocks"]
+    assert blocks["hysteria2"]["ignore_client_bandwidth"] is True
+    direct = next(item for item in result.config["outbounds"] if item["tag"] == "direct")
+    assert "tcp_fast_open" not in direct
+    assert result.config["route"]["rules"][0] == {"action": "sniff", "timeout": "250ms"}
+
+    config.sniff_timeout_ms = 5
+    result = generate_config(probe_dns=False)
+    assert result.config["route"]["rules"][0] == {"action": "sniff", "timeout": "20ms"}

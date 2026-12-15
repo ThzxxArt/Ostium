@@ -101,6 +101,18 @@ def _reality_tls(params: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _tcp_fast_open_enabled() -> bool:
+    return bool(getattr(runtime_config, "tcp_fast_open", True))
+
+
+def _sniff_timeout_ms() -> int:
+    try:
+        value = int(getattr(runtime_config, "sniff_timeout_ms", 100))
+    except TypeError, ValueError:
+        value = 100
+    return min(1000, max(20, value))
+
+
 def _build_inbound(inbound: Inbound, users: list[ProxyUser]) -> dict[str, Any]:
     params = inbound.params
     common: dict[str, Any] = {
@@ -111,14 +123,17 @@ def _build_inbound(inbound: Inbound, users: list[ProxyUser]) -> dict[str, Any]:
     if inbound.kind == Inbound.Kind.VLESS:
         if not params.get("private_key"):
             raise ConfigError("VLESS Reality private key is missing.")
-        return {
+        block: dict[str, Any] = {
             "type": "vless",
             **common,
             "users": [{"name": user.name, "uuid": str(user.uuid), "flow": "xtls-rprx-vision"} for user in users],
             "tls": _reality_tls(params),
         }
+        if _tcp_fast_open_enabled():
+            block["tcp_fast_open"] = True
+        return block
     if inbound.kind == Inbound.Kind.HYSTERIA2:
-        block: dict[str, Any] = {
+        block = {
             "type": "hysteria2",
             **common,
             "users": [{"name": user.name, "password": user.password} for user in users],
@@ -126,18 +141,23 @@ def _build_inbound(inbound: Inbound, users: list[ProxyUser]) -> dict[str, Any]:
         }
         if params.get("obfs_password"):
             block["obfs"] = {"type": "salamander", "password": params["obfs_password"]}
+        if getattr(runtime_config, "hysteria_ignore_client_bandwidth", False):
+            block["ignore_client_bandwidth"] = True
         return block
     if inbound.kind == Inbound.Kind.TROJAN:
-        return {
+        block = {
             "type": "trojan",
             **common,
             "users": [{"name": user.name, "password": user.password} for user in users],
             "tls": _tls_block(inbound.certificate),
         }
+        if _tcp_fast_open_enabled():
+            block["tcp_fast_open"] = True
+        return block
     if inbound.kind == Inbound.Kind.SHADOWSOCKS:
         if not params.get("server_key"):
             raise ConfigError("Shadowsocks server key is missing.")
-        return {
+        block = {
             "type": "shadowsocks",
             **common,
             # Shadowsocks 2022 in this product is TCP-only. Without this
@@ -147,6 +167,9 @@ def _build_inbound(inbound: Inbound, users: list[ProxyUser]) -> dict[str, Any]:
             "password": params["server_key"],
             "users": [{"name": user.name, "password": user.ss_password} for user in users],
         }
+        if _tcp_fast_open_enabled():
+            block["tcp_fast_open"] = True
+        return block
     raise ConfigError(f"Unsupported inbound kind: {inbound.kind}")
 
 
@@ -166,7 +189,7 @@ def _check_port_conflicts(inbounds: list[Inbound]) -> None:
 
 def _acl_rules() -> list[dict[str, Any]]:
     rules: list[dict[str, Any]] = [
-        {"action": "sniff"},
+        {"action": "sniff", "timeout": f"{_sniff_timeout_ms()}ms"},
         {"protocol": "dns", "action": "hijack-dns"},
         {"port": [25], "network": "tcp", "action": "reject"},
         {
@@ -255,6 +278,9 @@ def generate_config(*, probe_dns: bool = True) -> ConfigResult:
         warnings.append(dns_plan.warning)
 
     user_names = [user.name for user in users]
+    direct_outbound: dict[str, Any] = {"type": "direct", "tag": "direct"}
+    if _tcp_fast_open_enabled():
+        direct_outbound["tcp_fast_open"] = True
     config: dict[str, Any] = {
         "log": {"level": runtime_config.log_level or "info", "timestamp": True},
         "dns": {
@@ -264,7 +290,7 @@ def generate_config(*, probe_dns: bool = True) -> ConfigResult:
         },
         "inbounds": inbound_blocks,
         "outbounds": [
-            {"type": "direct", "tag": "direct"},
+            direct_outbound,
             {"type": "block", "tag": "block"},
         ],
         "route": {
