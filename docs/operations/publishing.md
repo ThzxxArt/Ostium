@@ -11,8 +11,13 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.31/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.31` / `:latest`
+- GHCR digest：`sha256:3ea03f1d976df8decad63838f1179cae2be8f0eb3c79151e14237c26c8120ea5`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.31
 - tag：`v0.2.31`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，revision 50/50，doctor 24 PASS / 1 WARN /
+  0 FAIL；运行时配置 `optimistic=true`, `cache_capacity=4096`；服务探测 7/7
+  可达且无 httpx INFO 噪点；订阅自检与 `Services`/QUIC 规则通过
 
 本版为七个专项服务增加独立 `Services` 出站组与默认 QUIC 回退（`quic=0`
 可关闭），服务端 DNS 增加乐观缓存与 4096 容量，服务探测失败自动重试并

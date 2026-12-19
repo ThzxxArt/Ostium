@@ -41,6 +41,21 @@ pip-audit passed
 CI / UI / clients+compose E2E
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.31, revision 50/50
+doctor: 24 PASS, 1 WARN, 0 FAIL
+runtime DNS: cache_capacity=4096, optimistic=true
+ostium service check: 7/7 reachable, zero httpx INFO lines
+subscription check: 专项服务分流 PASS (Services group + QUIC fallback)
+Clash groups: Ostium, Services, Auto, Stable
+quic=0 opt-out verified in both Clash and sing-box profiles
+API GET /api/v1/services: ok=true, count=7
+```
+
 ## Install
 
 ```bash
