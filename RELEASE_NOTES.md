@@ -37,6 +37,21 @@ pip-audit
 CI / UI / clients+compose E2E
 ```
 
+## Server verification
+
+The production instance was upgraded in place and all seven probes passed:
+
+```text
+healthz / readyz: 200, version 0.2.30, revision 49/49
+doctor: 24 PASS, 1 WARN, 0 FAIL
+service check: 7/7 reachable
+  GitHub 200 / Google 204 / Hugging Face 200 / YouTube 200
+  NPM 200 / PyPI 200 / Docker Hub 401
+subscription check: 专项服务分流 PASS (7 services / 44 domains / 6 mirrors)
+Clash default: 44 explicit service rules; ?services=0 disables them
+API GET /api/v1/services: ok=true, count=7
+```
+
 ## Install
 
 ```bash

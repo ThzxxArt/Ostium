@@ -11,8 +11,13 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.30/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.30` / `:latest`
+- GHCR digest：`sha256:ecae5d513db65336bb048ade19d271b3e9fa73dfa08755408867f23ec516a0b8`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.30
 - tag：`v0.2.30`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，revision 49/49，doctor 24 PASS / 1 WARN /
+  0 FAIL；`ostium service check` 7/7 服务可达；订阅自检专项分流 PASS
+  （7 个服务 / 44 个域名 / 6 个直连镜像）
 
 本版为 GitHub、Google、Hugging Face、YouTube、NPM、PyPI、Docker Hub 增加
 显式分流规则与国内镜像直连，订阅自检增加专项服务检查，并新增
