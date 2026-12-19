@@ -22,6 +22,7 @@ from ostium.certificates.services import delete_certificate, import_certificate
 from ostium.engine.clash import ClashClient, ClashError
 from ostium.engine.runtime import read_usage
 from ostium.operations.models import Alert, AuditEvent, Backup, RuntimeState
+from ostium.operations.service_probe import probe_payload, probe_services
 from ostium.operations.services import acknowledge_alert, record_audit
 from ostium.operations.user_bulk import BULK_AUDIT_ACTIONS, bulk_user_action
 from ostium.operations.user_data import render_user_export, traffic_rows
@@ -584,6 +585,19 @@ class AuditViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return queryset
 
 
+class ServicesView(APIView):
+    @extend_schema(
+        parameters=[OpenApiParameter("timeout", float, default=5.0)],
+        responses=OpenApiTypes.OBJECT,
+    )
+    def get(self, request):
+        try:
+            timeout = float(request.query_params.get("timeout", 5.0))
+        except ValueError:
+            timeout = 5.0
+        return Response(probe_payload(probe_services(timeout=timeout)))
+
+
 class SettingsView(APIView):
     @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
@@ -647,6 +661,7 @@ __all__ = [
     "ConnectionsView",
     "InboundViewSet",
     "JobViewSet",
+    "ServicesView",
     "SettingsView",
     "StatsOverviewView",
     "StatsTrafficView",

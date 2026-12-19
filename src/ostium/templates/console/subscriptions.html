@@ -109,6 +109,19 @@
                 </div>
             </section>
             <section class="panel">
+                <div class="panel-head"><div class="panel-title">{% icon "globe" %} 专项服务分流</div></div>
+                <div class="panel-body stack" style="gap:10px">
+                    <div class="muted text-xs">{{ service_labels|join:" · " }}</div>
+                    <div class="muted text-xs">
+                        默认显式走代理；{{ mirror_count }} 个国内镜像直连。追加
+                        <code class="mono">services=0</code> 可关闭。
+                    </div>
+                    <div class="muted text-xs">
+                        服务端连通性：<code class="mono">ostium service check</code>
+                    </div>
+                </div>
+            </section>
+            <section class="panel">
                 <div class="panel-head"><div class="panel-title">{% icon "shield" %} 安全提示</div></div>
                 <div class="panel-body text-sm muted">
                     <p>· 订阅链接等同密码，请通过安全渠道发送。</p>

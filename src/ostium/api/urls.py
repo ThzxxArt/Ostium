@@ -16,6 +16,7 @@ from .views import (
     ConnectionsView,
     InboundViewSet,
     JobViewSet,
+    ServicesView,
     SettingsView,
     StatsInboundView,
     StatsOverviewView,
@@ -41,6 +42,7 @@ urlpatterns = [
     path("stats/inbounds", StatsInboundView.as_view(), name="stats-inbounds"),
     path("connections", ConnectionsView.as_view(), name="connections"),
     path("connections/<str:connection_id>", ConnectionDetailView.as_view(), name="connection-detail"),
+    path("services", ServicesView.as_view(), name="services"),
     path("settings", SettingsView.as_view(), name="settings"),
     path("", include(router.urls)),
 ]

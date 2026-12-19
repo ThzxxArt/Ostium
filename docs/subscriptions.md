@@ -33,6 +33,36 @@ Ostium 只提供通用标准订阅，不使用私有格式。
 VLESS XTLS Vision 与 Hysteria2 不启用 mux；Hysteria2 是 UDP，不启用 TFO。
 不追加参数时订阅内容保持原样。
 
+## 专项服务分流
+
+Clash / sing-box 默认包含以下服务的显式域名规则（`DOMAIN-SUFFIX` /
+`domain_suffix`），保证它们走 `Ostium` 代理组，且不依赖 GeoIP / Geosite 数据库：
+
+| 服务 | 覆盖域名示例 |
+|---|---|
+| GitHub | `github.com`、`githubusercontent.com`、`githubassets.com`、`ghcr.io` |
+| Google | `google.com`、`googleapis.com`、`gstatic.com`、`googleusercontent.com`、`ggpht.com` |
+| Hugging Face | `huggingface.co`、`huggingface.com`、`hf.co` |
+| YouTube | `youtube.com`、`youtu.be`、`ytimg.com`、`googlevideo.com` |
+| NPM | `npmjs.com`、`npmjs.org`、`yarnpkg.com` |
+| PyPI | `pypi.org`、`pythonhosted.org`、`pypa.io` |
+| Docker Hub | `docker.com`、`docker.io`、`dockerhub.com` |
+
+默认 `cn-direct` 模式下，以下非 `.cn` 国内镜像走直连，避免消耗代理流量：
+
+```text
+registry.npmmirror.com
+mirrors.aliyun.com
+mirrors.cloud.tencent.com
+mirrors.huaweicloud.com
+hf-mirror.com
+docker.m.daocloud.io
+```
+
+`.cn` 镜像/站点仍由 `DOMAIN-SUFFIX,cn,DIRECT` 覆盖。需要恢复 0.2.29 的纯规则
+集时追加 `services=0`（别名 `service_rules=0`）；也可在服务端用
+`ostium service check` 或 `GET /api/v1/services` 检查服务端出口连通性。
+
 ## 客户端
 
 | 客户端 | 使用链接 |

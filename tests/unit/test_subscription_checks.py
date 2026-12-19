@@ -14,6 +14,7 @@ from ostium.subscriptions.checks import (
     CheckResult,
     _binary_checks,
     _check_clash,
+    _check_services,
     _check_singbox,
     _check_uris,
     _xray_config,
@@ -70,6 +71,18 @@ def test_singbox_check_rejects_bad_shapes(monkeypatch):
 
     monkeypatch.setattr(checks, "render_singbox", lambda endpoints: '{"route": {"final": "Ostium"}, "outbounds": []}')
     assert _check_singbox([object()]).status == FAIL
+
+
+def test_services_check_detects_missing_rules(monkeypatch):
+    monkeypatch.setattr(checks, "render_clash", lambda endpoints: "rules: [MATCH,Ostium]\n")
+    result = _check_services([])
+    assert result.status == FAIL
+    assert "缺少服务规则" in result.detail
+
+    monkeypatch.setattr(checks, "render_clash", lambda endpoints: "[")
+    result = _check_services([])
+    assert result.status == FAIL
+    assert "解析失败" in result.detail
 
 
 def test_uri_check_rejects_bad_shapes(monkeypatch):

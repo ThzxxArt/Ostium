@@ -3,6 +3,24 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.30 — 2026-12-20
+
+### Added
+
+- Explicit service routing rules in Clash and sing-box profiles for GitHub,
+  Google, Hugging Face, YouTube, NPM, PyPI and Docker Hub, ordered before the
+  generic `.cn` direct rule and without GeoIP/Geosite databases.
+- Direct rules for common non-`.cn` Mainland mirrors
+  (`registry.npmmirror.com`, `mirrors.aliyun.com`, `mirrors.cloud.tencent.com`,
+  `mirrors.huaweicloud.com`, `hf-mirror.com`, `docker.m.daocloud.io`) in
+  `cn-direct` mode.
+- Subscription query flag `services=0` / `service_rules=0` to disable the
+  explicit service rules.
+- Subscription self-check `专项服务分流` verifying service and mirror rules in
+  both profiles.
+- `ostium service check [--json] [--timeout]` concurrent HTTPS connectivity
+  probes for all seven services, and `GET /api/v1/services`.
+
 ## 0.2.29 — 2026-12-15
 
 ### Added

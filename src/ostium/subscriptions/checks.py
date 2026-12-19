@@ -18,6 +18,7 @@ from ostium.proxy.models import ProxyUser
 
 from .endpoints import Endpoint, build_endpoints
 from .renderers import render_base64, render_clash, render_singbox, render_uri_list
+from .service_catalog import DIRECT_MIRROR_DOMAINS, SERVICE_GROUPS
 from .services import public_host
 
 PASS = "pass"  # noqa: S105 - status label, not a credential
@@ -105,6 +106,59 @@ def _check_singbox(endpoints: list[Endpoint]) -> CheckResult:
     if len(outbounds) < len(endpoints) + 3:
         return CheckResult("singbox", "sing-box JSON", FAIL, "出站数量不足")
     return CheckResult("singbox", "sing-box JSON", PASS, f"{len(outbounds)} 个出站")
+
+
+def _check_services(endpoints: list[Endpoint]) -> CheckResult:
+    """Verify explicit service and direct-mirror rules in both profiles."""
+
+    try:
+        clash = yaml.safe_load(render_clash(endpoints)) or {}
+        singbox = json.loads(render_singbox(endpoints))
+    except (yaml.YAMLError, json.JSONDecodeError) as exc:
+        return CheckResult("services", "专项服务分流", FAIL, f"配置解析失败：{exc}")
+    clash_rules = {str(rule) for rule in clash.get("rules") or []}
+    missing = [
+        domain
+        for group in SERVICE_GROUPS
+        for domain in group.domains
+        if f"DOMAIN-SUFFIX,{domain},Ostium" not in clash_rules
+    ]
+    if missing:
+        return CheckResult("services", "专项服务分流", FAIL, f"Clash 缺少服务规则：{', '.join(missing[:5])}")
+    missing_mirrors = [
+        domain for domain in DIRECT_MIRROR_DOMAINS if f"DOMAIN-SUFFIX,{domain},DIRECT" not in clash_rules
+    ]
+    if missing_mirrors:
+        return CheckResult("services", "专项服务分流", FAIL, f"Clash 缺少直连镜像：{', '.join(missing_mirrors[:5])}")
+
+    routed: set[str] = set()
+    direct: set[str] = set()
+    for rule in (singbox.get("route") or {}).get("rules") or []:
+        suffixes = rule.get("domain_suffix")
+        if not isinstance(suffixes, list):
+            continue
+        if rule.get("outbound") == "Ostium":
+            routed.update(str(item) for item in suffixes)
+        elif rule.get("outbound") == "direct":
+            direct.update(str(item) for item in suffixes)
+    missing_singbox = [domain for group in SERVICE_GROUPS for domain in group.domains if domain not in routed]
+    if missing_singbox:
+        return CheckResult("services", "专项服务分流", FAIL, f"sing-box 缺少服务规则：{', '.join(missing_singbox[:5])}")
+    missing_direct = [domain for domain in DIRECT_MIRROR_DOMAINS if domain not in direct]
+    if missing_direct:
+        return CheckResult(
+            "services",
+            "专项服务分流",
+            FAIL,
+            f"sing-box 缺少直连镜像：{', '.join(missing_direct[:5])}",
+        )
+    domain_count = sum(len(group.domains) for group in SERVICE_GROUPS)
+    return CheckResult(
+        "services",
+        "专项服务分流",
+        PASS,
+        f"{len(SERVICE_GROUPS)} 个服务 / {domain_count} 个域名，{len(DIRECT_MIRROR_DOMAINS)} 个直连镜像",
+    )
 
 
 def _check_uris(endpoints: list[Endpoint]) -> CheckResult:
@@ -276,6 +330,7 @@ def check_subscription(
         ),
         _check_clash(endpoints),
         _check_singbox(endpoints),
+        _check_services(endpoints),
         _check_uris(endpoints),
     ]
     results.extend(_binary_checks(endpoints, enabled=run_binaries))

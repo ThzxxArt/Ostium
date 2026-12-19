@@ -76,6 +76,7 @@ from ostium.proxy.models import Inbound, InboundTrafficDaily, ProxyUser, Traffic
 from ostium.proxy.services import filter_users, mark_dirty
 from ostium.subscriptions.checks import check_subscription
 from ostium.subscriptions.endpoints import build_endpoints
+from ostium.subscriptions.service_catalog import DIRECT_MIRROR_DOMAINS, SERVICE_GROUPS
 from ostium.subscriptions.services import (
     masked_token,
     public_host,
@@ -650,6 +651,8 @@ def subscriptions(request):
             "page": page,
             "query": query,
             "enabled_inbounds": Inbound.objects.filter(enabled=True).count(),
+            "service_labels": [group.label for group in SERVICE_GROUPS],
+            "mirror_count": len(DIRECT_MIRROR_DOMAINS),
         },
     )
 

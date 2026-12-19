@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import yaml
 
 from .endpoints import Endpoint
+from .service_catalog import DIRECT_MIRROR_DOMAINS, SERVICE_GROUPS
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +28,7 @@ class ProfileOptions:
     include_geodata: bool = False
     tcp_fast_open: bool = False
     multiplex: bool = False
+    service_rules: bool = True
 
 
 DEFAULT_PROFILE = ProfileOptions()
@@ -98,6 +100,30 @@ def render_clash(endpoints: list[Endpoint], options: ProfileOptions | None = Non
     # Ports, LAN access, mode, logging, IPv6 and DNS belong to the client;
     # shipping them overrides the user's settings and can make imports fail on
     # clients whose defaults or ports differ.
+    # Avoid GEOIP/GEOSITE rules by default: they require an external
+    # MMDB/geosite database. If the client has no database, mihomo refuses
+    # to load the profile. DOMAIN-SUFFIX,cn needs no external data.
+    rules = [
+        "DOMAIN,localhost,DIRECT",
+        "DOMAIN-SUFFIX,local,DIRECT",
+        "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
+        "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+        "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
+        "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
+        "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
+        "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
+        "IP-CIDR6,::1/128,DIRECT,no-resolve",
+    ]
+    if options.service_rules:
+        if options.routing == "cn-direct":
+            rules.extend(f"DOMAIN-SUFFIX,{domain},DIRECT" for domain in DIRECT_MIRROR_DOMAINS)
+        for group in SERVICE_GROUPS:
+            rules.extend(f"DOMAIN-SUFFIX,{domain},Ostium" for domain in group.domains)
+    if options.routing == "cn-direct":
+        rules.append("DOMAIN-SUFFIX,cn,DIRECT")
+    if options.include_geodata:
+        rules.append("GEOIP,CN,DIRECT,no-resolve")
+    rules.append("MATCH,Ostium")
     config = {
         "proxies": [
             _apply_clash_tuning(endpoint.to_clash_proxy(), endpoint.protocol, options) for endpoint in endpoints
@@ -130,26 +156,8 @@ def render_clash(endpoints: list[Endpoint], options: ProfileOptions | None = Non
                 else []
             ),
         ],
-        # Avoid GEOIP/GEOSITE rules by default: they require an external
-        # MMDB/geosite database. If the client has no database, mihomo refuses
-        # to load the profile. DOMAIN-SUFFIX,cn needs no external data.
-        "rules": [
-            "DOMAIN,localhost,DIRECT",
-            "DOMAIN-SUFFIX,local,DIRECT",
-            "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
-            "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
-            "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
-            "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-            "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
-            "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
-            "IP-CIDR6,::1/128,DIRECT,no-resolve",
-            "MATCH,Ostium",
-        ],
+        "rules": rules,
     }
-    if options.routing == "cn-direct":
-        config["rules"].insert(-1, "DOMAIN-SUFFIX,cn,DIRECT")
-    if options.include_geodata:
-        config["rules"].insert(-1, "GEOIP,CN,DIRECT,no-resolve")
     if options.dns_mode == "system":
         config["dns"] = _clash_dns()
     if options.include_client_settings:
@@ -200,6 +208,18 @@ def render_singbox(endpoints: list[Endpoint], options: ProfileOptions | None = N
         }
     )
     outbounds.append({"type": "direct", "tag": "direct"})
+    route_rules: list[dict] = [
+        {"action": "sniff"},
+        {"protocol": "dns", "action": "hijack-dns"},
+        {"ip_is_private": True, "outbound": "direct"},
+    ]
+    if options.service_rules:
+        if options.routing == "cn-direct":
+            route_rules.append({"domain_suffix": list(DIRECT_MIRROR_DOMAINS), "outbound": "direct"})
+        for group in SERVICE_GROUPS:
+            route_rules.append({"domain_suffix": list(group.domains), "outbound": "Ostium"})
+    if options.routing == "cn-direct":
+        route_rules.append({"domain_suffix": ["cn"], "outbound": "direct"})
     config = {
         "log": {"level": "info", "timestamp": True},
         # Keep DNS out of the generated profile by default; sing-box falls
@@ -214,18 +234,12 @@ def render_singbox(endpoints: list[Endpoint], options: ProfileOptions | None = N
         ],
         "outbounds": outbounds,
         "route": {
-            "rules": [
-                {"action": "sniff"},
-                {"protocol": "dns", "action": "hijack-dns"},
-                {"ip_is_private": True, "outbound": "direct"},
-            ],
+            "rules": route_rules,
             "final": "Ostium",
             "auto_detect_interface": True,
         },
         "experimental": {"cache_file": {"enabled": True}},
     }
-    if options.routing == "cn-direct":
-        config["route"]["rules"].append({"domain_suffix": ["cn"], "outbound": "direct"})
     if options.dns_mode == "system":
         config["dns"] = {
             "servers": [{"type": "udp", "tag": "local", "server": "223.5.5.5"}],

@@ -26,6 +26,7 @@ ostium token create ci --scope read --expires 90
 | Certificates | `GET /certificates`、`POST /certificates`、`POST /certificates/{id}/assign`、`DELETE` |
 | Stats | `GET /stats/overview`、`GET /stats/traffic?days=7`、`GET /stats/inbounds?days=30` |
 | Connections | `GET/DELETE /connections`、`DELETE /connections/{id}` |
+| Services | `GET /services?timeout=5`（GitHub / Google / Hugging Face / YouTube / NPM / PyPI / Docker Hub） |
 | Jobs | `GET /jobs`、`GET /jobs/{id}`、`POST /jobs/{id}/cancel` |
 | Backups | `GET/POST /backups`、`POST /backups/{id}/restore`、`POST /backups/{id}/copy`、`DELETE` |
 | Alerts | `GET /alerts`、`POST /alerts/{id}/ack` |

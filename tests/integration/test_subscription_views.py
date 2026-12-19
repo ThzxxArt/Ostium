@@ -91,6 +91,20 @@ def test_profile_tuning_query_parameters(client, proxy_user, inbounds):
 
 
 @pytest.mark.django_db
+def test_service_rules_query_toggle(client, proxy_user, vless_inbound):
+    import json
+
+    default_clash = client.get(url(proxy_user, "/clash")).content.decode()
+    assert "DOMAIN-SUFFIX,github.com,Ostium" in default_clash
+    disabled_clash = client.get(url(proxy_user, "/clash?services=0")).content.decode()
+    assert "DOMAIN-SUFFIX,github.com,Ostium" not in disabled_clash
+    disabled_singbox = json.loads(client.get(url(proxy_user, "/singbox?service_rules=0")).content)
+    assert not any(
+        rule.get("outbound") == "Ostium" and rule.get("domain_suffix") for rule in disabled_singbox["route"]["rules"]
+    )
+
+
+@pytest.mark.django_db
 def test_revalidate_mode_supports_etag_304(client, proxy_user, vless_inbound):
     from constance import config
 

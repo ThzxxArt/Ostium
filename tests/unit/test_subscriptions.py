@@ -202,6 +202,64 @@ def test_profile_tuning_options(proxy_user, all_inbounds):
 
 
 @pytest.mark.django_db
+def test_service_routing_rules(proxy_user, all_inbounds):
+    endpoints = build_endpoints(proxy_user, "vpn.example.com")
+    clash = yaml.safe_load(render_clash(endpoints))
+    rules = clash["rules"]
+    for domain in (
+        "github.com",
+        "githubusercontent.com",
+        "google.com",
+        "googlevideo.com",
+        "hf.co",
+        "youtube.com",
+        "npmjs.org",
+        "pypi.org",
+        "docker.io",
+    ):
+        assert f"DOMAIN-SUFFIX,{domain},Ostium" in rules
+    for mirror in ("registry.npmmirror.com", "hf-mirror.com", "docker.m.daocloud.io"):
+        assert f"DOMAIN-SUFFIX,{mirror},DIRECT" in rules
+    assert rules.index("DOMAIN-SUFFIX,github.com,Ostium") < rules.index("DOMAIN-SUFFIX,cn,DIRECT")
+    assert rules[-1] == "MATCH,Ostium"
+
+    singbox = json.loads(render_singbox(endpoints))
+    routed: set[str] = set()
+    direct: set[str] = set()
+    for rule in singbox["route"]["rules"]:
+        suffixes = rule.get("domain_suffix")
+        if not isinstance(suffixes, list):
+            continue
+        if rule.get("outbound") == "Ostium":
+            routed.update(suffixes)
+        elif rule.get("outbound") == "direct":
+            direct.update(suffixes)
+    assert {
+        "github.com",
+        "google.com",
+        "hf.co",
+        "youtube.com",
+        "npmjs.org",
+        "pypi.org",
+        "docker.io",
+    } <= routed
+    assert {"registry.npmmirror.com", "hf-mirror.com", "docker.m.daocloud.io"} <= direct
+
+    disabled = yaml.safe_load(render_clash(endpoints, ProfileOptions(service_rules=False)))
+    assert "DOMAIN-SUFFIX,github.com,Ostium" not in disabled["rules"]
+    assert "DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT" not in disabled["rules"]
+    disabled_singbox = json.loads(render_singbox(endpoints, ProfileOptions(service_rules=False)))
+    assert not any(
+        rule.get("outbound") == "Ostium" and rule.get("domain_suffix") for rule in disabled_singbox["route"]["rules"]
+    )
+
+    global_rules = yaml.safe_load(render_clash(endpoints, ProfileOptions(routing="global")))["rules"]
+    assert "DOMAIN-SUFFIX,github.com,Ostium" in global_rules
+    assert "DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT" not in global_rules
+    assert "DOMAIN-SUFFIX,cn,DIRECT" not in global_rules
+
+
+@pytest.mark.django_db
 def test_render_dispatch(proxy_user, all_inbounds):
     endpoints = build_endpoints(proxy_user, "vpn.example.com")
     for target in ("base64", "uri", "clash", "singbox"):

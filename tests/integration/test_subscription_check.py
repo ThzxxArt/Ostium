@@ -13,9 +13,15 @@ from ostium.subscriptions.checks import FAIL, PASS, check_subscription
 @pytest.mark.django_db
 def test_check_subscription_structural_checks(proxy_user, vless_inbound):
     results = check_subscription(proxy_user, host="vpn.example.com", run_binaries=False)
-    assert {result.key for result in results} >= {"endpoints", "clash", "singbox", "uri"}
+    assert {result.key for result in results} >= {"endpoints", "clash", "singbox", "services", "uri"}
     assert all(result.status != FAIL for result in results)
-    assert all(result.status == PASS for result in results if result.key in {"endpoints", "clash", "singbox", "uri"})
+    assert all(
+        result.status == PASS
+        for result in results
+        if result.key in {"endpoints", "clash", "singbox", "services", "uri"}
+    )
+    services = next(result for result in results if result.key == "services")
+    assert "7 个服务" in services.detail
 
 
 @pytest.mark.django_db

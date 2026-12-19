@@ -52,6 +52,15 @@ ostium inbound randomize-port trojan
 ostium inbound rotate-camouflage
 ```
 
+## 专项服务
+
+```bash
+ostium service check [--json] [--timeout 5]
+```
+
+并发探测 GitHub、Google、Hugging Face、YouTube、NPM、PyPI、Docker Hub 的
+代表性 HTTPS 端点；任一失败返回非零退出码。
+
 `check` 验证启用线路的端口监听、证书、密钥和混淆情况；`randomize-port`
 和 `rotate-camouflage` 会请求重新应用配置，并需要客户端重新导入订阅。
 
