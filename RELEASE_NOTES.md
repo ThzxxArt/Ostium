@@ -41,6 +41,20 @@ pip-audit passed
 CI / UI / clients+compose E2E
 ```
 
+## Server verification
+
+The production instance was upgraded in place and verified:
+
+```text
+healthz / readyz: 200, version 0.2.32, revision 51/51
+doctor: 24 PASS, 1 WARN, 0 FAIL
+ostium service check: 7/7 reachable
+subscription check: 专项服务分流 PASS (7 services / 52 domains / 6 mirrors)
+sing-box fragment=record: record_fragment=true
+Clash fragment=full: fragment=true
+GET /api/v1/services: ok=true, count=7
+```
+
 ## Install
 
 ```bash

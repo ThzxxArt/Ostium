@@ -11,8 +11,13 @@ Ostium Server 的 Python 包名沿用 0.1.x 的 **`ostium-ctl`**，命令仍是 
 
 - PyPI：https://pypi.org/project/ostium-ctl/0.2.32/
 - GHCR：`ghcr.io/thzxxart/ostium-server:0.2.32` / `:latest`
+- GHCR digest：`sha256:e638c7b408843429fae20c5fb35700c9ae6346d92d4174062138ac704f1db43f`
 - GitHub Release：https://github.com/ThzxxArt/Ostium/releases/tag/v0.2.32
 - tag：`v0.2.32`
+- CI / UI / clients E2E / compose E2E：全部通过
+- 服务器：149.88.67.136 已升级，revision 51/51，doctor 24 PASS / 1 WARN /
+  0 FAIL；服务探测 7/7 可达；订阅自检 52 域名 PASS；`fragment=record/full`
+  在 sing-box / Clash 均已生效
 
 本版为专项服务增加可选 TLS 分片（`fragment=record|full`）、扩展至 52 个
 服务域名（含 Google `.cn` 服务域与 NPM CDN），worker 增加 15 分钟服务探测与
