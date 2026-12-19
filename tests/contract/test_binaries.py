@@ -118,6 +118,22 @@ def test_clash_contract(mihomo, proxy_user, all_inbounds, tmp_path):
 
 
 @pytest.mark.django_db
+def test_fragment_profiles_contract(singbox, mihomo, proxy_user, all_inbounds, tmp_path):
+    endpoints = build_endpoints(proxy_user, "vpn.example.com")
+    options = ProfileOptions(tls_fragment="record")
+    for target, binary, suffix in (
+        ("singbox", singbox, "json"),
+        ("clash", mihomo, "yaml"),
+    ):
+        path = tmp_path / f"fragment-{target}.{suffix}"
+        body = render_singbox(endpoints, options) if target == "singbox" else render_clash(endpoints, options)
+        path.write_text(body, encoding="utf-8")
+        command = [binary, "check", "-c", str(path)] if target == "singbox" else [binary, "-t", "-f", str(path)]
+        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@pytest.mark.django_db
 def test_clash_tuning_contract(mihomo, proxy_user, all_inbounds, tmp_path):
     endpoints = build_endpoints(proxy_user, "vpn.example.com")
     path = tmp_path / "config-tuned.yaml"

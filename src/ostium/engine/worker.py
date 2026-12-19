@@ -44,6 +44,8 @@ class Worker:
         self.entrypoint_failures = 0
         self.next_copy_retry = 0.0
         self.last_flush = 0.0
+        self.maintenance_runs = 0
+        self.service_failures: dict[str, int] = {}
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -372,6 +374,7 @@ class Worker:
         RuntimeState.mark_desired()
 
     def _maintenance(self) -> None:
+        self.maintenance_runs += 1
         self._check_certificates()
         self._check_user_expiry()
         self._check_disk()
@@ -379,6 +382,8 @@ class Worker:
         self._check_backup_health()
         self._check_backup_copy()
         self._check_inbounds()
+        if self.maintenance_runs % 3 == 1:
+            self._check_services()
         self._retention()
         self._maybe_backup()
 
@@ -605,6 +610,40 @@ class Worker:
                 message=f"{health.label} 线路异常：{health.detail}",
                 fingerprint=fingerprint,
                 detail={"kind": health.kind, "detail": health.detail, "fix": health.fix},
+            )
+
+    def _check_services(self) -> None:
+        """Probe the curated services every ~15 minutes and alert on outages."""
+
+        from ostium.operations.service_probe import probe_services
+
+        try:
+            results = probe_services(timeout=3.0)
+        except Exception:
+            logger.exception("service connectivity probe failed")
+            return
+        for result in results:
+            fingerprint = f"service_unreachable:{result.key}"
+            if result.ok:
+                self.service_failures.pop(result.key, None)
+                resolve_alert(fingerprint)
+                continue
+            count = self.service_failures.get(result.key, 0) + 1
+            self.service_failures[result.key] = count
+            if count < 2:
+                logger.warning("service probe failed (%s/2): %s: %s", count, result.label, result.detail)
+                continue
+            raise_alert(
+                code="service_unreachable",
+                level="warning",
+                message=f"{result.label} connectivity probe failed: {result.detail}",
+                fingerprint=fingerprint,
+                detail={
+                    "service": result.key,
+                    "url": result.url,
+                    "http_status": result.http_status,
+                    "detail": result.detail[:300],
+                },
             )
 
     def _check_certificates(self) -> None:

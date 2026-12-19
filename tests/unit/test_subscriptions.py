@@ -268,6 +268,29 @@ def test_service_routing_rules(proxy_user, all_inbounds):
         rule.get("action") == "reject" and rule.get("network") == "udp" for rule in no_quic_singbox["route"]["rules"]
     )
 
+    for domain in ("googleapis.cn", "gstatic.cn", "githubcopilot.com", "jsdelivr.net"):
+        assert f"DOMAIN-SUFFIX,{domain},Services" in rules
+
+    record = ProfileOptions(tls_fragment="record")
+    record_clash = yaml.safe_load(render_clash(endpoints, record))
+    proxies = {proxy["type"]: proxy for proxy in record_clash["proxies"]}
+    assert proxies["vless"]["fragment"] is True
+    assert proxies["trojan"]["fragment"] is True
+    assert "fragment" not in proxies["hysteria2"]
+    assert "fragment" not in proxies["ss"]
+    record_singbox = json.loads(render_singbox(endpoints, record))
+    assert record_singbox["outbounds"][0]["tls"]["record_fragment"] is True
+    assert record_singbox["outbounds"][2]["tls"]["record_fragment"] is True
+    assert "record_fragment" not in record_singbox["outbounds"][1]["tls"]
+    assert "record_fragment" not in record_singbox["outbounds"][3]
+
+    full_singbox = json.loads(render_singbox(endpoints, ProfileOptions(tls_fragment="full")))
+    assert full_singbox["outbounds"][0]["tls"]["fragment"] is True
+    assert "record_fragment" not in full_singbox["outbounds"][0]["tls"]
+    default_singbox = json.loads(render_singbox(endpoints))
+    assert "fragment" not in default_singbox["outbounds"][0]["tls"]
+    assert "record_fragment" not in default_singbox["outbounds"][0]["tls"]
+
     global_rules = yaml.safe_load(render_clash(endpoints, ProfileOptions(routing="global")))["rules"]
     assert "DOMAIN-SUFFIX,github.com,Services" in global_rules
     assert "DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT" not in global_rules

@@ -116,12 +116,19 @@ UUID 或证书私钥。
 | `backup.failed` | 审计事件：自动备份失败 |
 | `quota_80` / `quota_90` | 用户配额阈值 |
 | `quota_exceeded` | 用户超过配额并被自动停用；重置流量/启用/删除后解除 |
+| `service_unreachable` | 七个专项服务探测连续两次失败；恢复后自动解除 |
 | `backup_failed` | 自动备份失败 |
 | `dns_fallback` | DoH 失败回退 UDP |
 
 告警在控制台总览与「系统」页展示；可在 API/Admin 确认。禁用、解除配额限制、
 重置流量、调高配额或删除用户时，对应的 `quota_80` / `quota_90` /
 `quota_exceeded` 告警会自动解除，不会留下过期告警。
+
+worker 约每 15 分钟并发探测 GitHub、Google、Hugging Face、YouTube、NPM、
+PyPI、Docker Hub 的代表性 HTTPS 端点（转义见
+[防封禁](anti-blocking.md)）。单个服务连续两次探测失败才触发
+`service_unreachable`，恢复后自动解除；也可手动运行
+`ostium service check` 或 `GET /api/v1/services`。
 
 ## 邮件告警
 

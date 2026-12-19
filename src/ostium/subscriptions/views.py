@@ -63,12 +63,22 @@ def _enabled_option(request: HttpRequest, *names: str) -> bool:
     return True
 
 
+def _fragment_mode(request: HttpRequest) -> str:
+    raw = (request.GET.get("fragment") or request.GET.get("tls_fragment") or "").strip().lower()
+    if raw in {"record", "record_fragment", "1", "true", "yes", "on"}:
+        return "record"
+    if raw in {"full", "tls", "fragment"}:
+        return "full"
+    return "off"
+
+
 def _profile_options(request: HttpRequest) -> ProfileOptions:
     return ProfileOptions(
         tcp_fast_open=_flag(request, "tfo", "tcp_fast_open"),
         multiplex=_flag(request, "mux", "multiplex"),
         service_rules=_enabled_option(request, "services", "service_rules"),
         block_quic=_enabled_option(request, "quic", "block_quic"),
+        tls_fragment=_fragment_mode(request),
     )
 
 

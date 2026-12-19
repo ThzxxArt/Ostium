@@ -41,11 +41,11 @@ Clash / sing-box 默认包含以下服务的显式域名规则（`DOMAIN-SUFFIX`
 
 | 服务 | 覆盖域名示例 |
 |---|---|
-| GitHub | `github.com`、`githubusercontent.com`、`githubassets.com`、`ghcr.io` |
-| Google | `google.com`、`googleapis.com`、`gstatic.com`、`googleusercontent.com`、`ggpht.com` |
+| GitHub | `github.com`、`githubusercontent.com`、`githubassets.com`、`ghcr.io`、`githubcopilot.com` |
+| Google | `google.com`、`googleapis.com`、`gstatic.com`、`googleusercontent.com`、`ggpht.com`、`googleapis.cn`、`gstatic.cn` |
 | Hugging Face | `huggingface.co`、`huggingface.com`、`hf.co` |
 | YouTube | `youtube.com`、`youtu.be`、`ytimg.com`、`googlevideo.com` |
-| NPM | `npmjs.com`、`npmjs.org`、`yarnpkg.com` |
+| NPM | `npmjs.com`、`npmjs.org`、`yarnpkg.com`、`unpkg.com`、`jsdelivr.net`、`esm.sh` |
 | PyPI | `pypi.org`、`pythonhosted.org`、`pypa.io` |
 | Docker Hub | `docker.com`、`docker.io`、`dockerhub.com` |
 
@@ -74,6 +74,21 @@ docker.m.daocloud.io
 
 服务端可用 `ostium service check` 或 `GET /api/v1/services` 检查服务端出口
 连通性；探测失败会自动重试一次。
+
+## 防封禁 TLS 分片
+
+部分网络会对 TLS ClientHello 做明文特征匹配。可按需给 VLESS Reality / Trojan
+出站开启 TLS 分片（默认关闭，开启后会增加握手耗时）：
+
+```text
+/sub/<token>?target=singbox&fragment=record   # 仅分片 TLS record（推荐先试）
+/sub/<token>?target=singbox&fragment=full     # TCP 层 TLS 握手分片
+/sub/<token>?target=clash&fragment=record     # Mihomo: fragment: true
+```
+
+别名：`tls_fragment=`；`fragment=1` / `true` 等价 `record`；`fragment=full` /
+`tls` 等价 `full`；`off` / `0` 关闭。只作用于带 TLS 的 VLESS/Trojan 出站，
+Shadowsocks 与 Hysteria2 不受影响。
 
 ## 客户端
 

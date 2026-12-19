@@ -111,6 +111,21 @@ Hysteria2         PASS/WARN/FAIL
 客户端订阅可在链接后追加 `tfo=1` 与 `mux=1`，详见
 [订阅](../subscriptions.md)。
 
+### TLS 分片与专项服务告警
+
+对存在 SNI 明文特征匹配的网络，可给订阅追加 TLS 分片：
+
+```text
+?fragment=record   # sing-box: record_fragment；Mihomo: fragment: true（推荐先试）
+?fragment=full     # sing-box: TLS 握手 TCP 分片
+```
+
+默认关闭（分片会增加握手耗时）；只作用于 VLESS/Trojan 的 TLS 出站。
+`services=0` / `quic=0` 可分别关闭专项分流和 QUIC 回退。
+
+worker 每约 15 分钟探测七个专项服务，连续两次失败触发
+`service_unreachable` 告警，恢复后自动解除；告警通过已配置的 Webhook/邮件发送。
+
 ### 多线互备
 
 订阅中的 `Auto` 组会测速选择全部线路；新增的 `Stable` 组只包含 TCP 线路：

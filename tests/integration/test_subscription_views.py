@@ -112,6 +112,23 @@ def test_service_rules_query_toggle(client, proxy_user, vless_inbound):
 
 
 @pytest.mark.django_db
+def test_tls_fragment_query_parameters(client, proxy_user, inbounds):
+    import json
+
+    default = json.loads(client.get(url(proxy_user, "/singbox")).content)
+    assert "record_fragment" not in default["outbounds"][0]["tls"]
+    assert "fragment" not in default["outbounds"][0]["tls"]
+    record = json.loads(client.get(url(proxy_user, "/singbox?fragment=record")).content)
+    assert record["outbounds"][0]["tls"]["record_fragment"] is True
+    full = json.loads(client.get(url(proxy_user, "/singbox?tls_fragment=full")).content)
+    assert full["outbounds"][0]["tls"]["fragment"] is True
+    clash = client.get(url(proxy_user, "/clash?fragment=1")).content.decode()
+    assert "fragment: true" in clash
+    off = json.loads(client.get(url(proxy_user, "/singbox?fragment=off")).content)
+    assert "record_fragment" not in off["outbounds"][0]["tls"]
+
+
+@pytest.mark.django_db
 def test_revalidate_mode_supports_etag_304(client, proxy_user, vless_inbound):
     from constance import config
 

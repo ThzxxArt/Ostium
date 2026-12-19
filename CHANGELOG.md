@@ -3,6 +3,27 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.32 — 2026-12-20
+
+### Added
+
+- Opt-in TLS fragmentation query parameter `fragment` / `tls_fragment`
+  (`record` or `full`) for VLESS/Trojan TLS outbounds in sing-box and
+  Clash/Mihomo profiles.
+- Worker service health monitoring: probes the seven curated services about
+  every 15 minutes; two consecutive failures raise `service_unreachable` and
+  recovery resolves it.
+- Expanded service domain catalog to 52 domains, including Google `.cn`
+  service domains (`google.cn`, `googleapis.cn`, `gstatic.cn`), GitHub Copilot /
+  GitHub App domains, and NPM CDNs (`unpkg.com`, `jsdelivr.net`, `esm.sh`).
+
+### Fixed
+
+- Google `.cn` service domains no longer fall through to the generic
+  `DOMAIN-SUFFIX,cn,DIRECT` rule.
+- Service outage detection now runs automatically in the worker instead of
+  relying on manual `ostium service check`.
+
 ## 0.2.31 — 2026-12-20
 
 ### Added

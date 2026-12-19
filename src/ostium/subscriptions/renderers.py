@@ -30,11 +30,13 @@ class ProfileOptions:
     multiplex: bool = False
     service_rules: bool = True
     block_quic: bool = True
+    tls_fragment: str = "off"  # off | record | full
 
 
 DEFAULT_PROFILE = ProfileOptions()
 
 _TCP_PROTOCOLS = frozenset({"vless", "trojan", "shadowsocks"})
+_TLS_PROTOCOLS = frozenset({"vless", "trojan"})
 # XTLS Vision has its own multiplexing and Hysteria2 is UDP, so smux-style
 # multiplexing is only offered for Trojan and Shadowsocks 2022.
 _MUX_PROTOCOLS = frozenset({"trojan", "shadowsocks"})
@@ -51,6 +53,8 @@ def _apply_clash_tuning(proxy: dict, protocol: str, options: ProfileOptions) -> 
             "max-connections": _MUX_STREAMS,
             "padding": True,
         }
+    if options.tls_fragment != "off" and protocol in _TLS_PROTOCOLS:
+        proxy["fragment"] = True
     return proxy
 
 
@@ -64,6 +68,13 @@ def _apply_singbox_tuning(outbound: dict, protocol: str, options: ProfileOptions
             "max_streams": _MUX_STREAMS,
             "padding": True,
         }
+    if options.tls_fragment in {"record", "full"} and protocol in _TLS_PROTOCOLS:
+        tls = outbound.get("tls")
+        if isinstance(tls, dict):
+            if options.tls_fragment == "record":
+                tls["record_fragment"] = True
+            else:
+                tls["fragment"] = True
     return outbound
 
 

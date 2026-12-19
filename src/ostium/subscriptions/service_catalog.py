@@ -31,6 +31,8 @@ SERVICE_GROUPS: tuple[ServiceGroup, ...] = (
             "github.dev",
             "github.blog",
             "githubstatus.com",
+            "githubapp.com",
+            "githubcopilot.com",
         ),
     ),
     ServiceGroup(
@@ -55,6 +57,9 @@ SERVICE_GROUPS: tuple[ServiceGroup, ...] = (
             "g.co",
             "goo.gl",
             "gmail.com",
+            "google.cn",
+            "googleapis.cn",
+            "gstatic.cn",
         ),
     ),
     ServiceGroup(
@@ -85,6 +90,9 @@ SERVICE_GROUPS: tuple[ServiceGroup, ...] = (
             "npmjs.com",
             "npmjs.org",
             "yarnpkg.com",
+            "unpkg.com",
+            "jsdelivr.net",
+            "esm.sh",
         ),
     ),
     ServiceGroup(

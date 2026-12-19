@@ -112,6 +112,7 @@ def test_maintenance_runs_all(monkeypatch, tmp_path, settings):
         "_check_backup_health",
         "_check_backup_copy",
         "_check_inbounds",
+        "_check_services",
         "_retention",
         "_maybe_backup",
     ):
@@ -124,9 +125,42 @@ def test_maintenance_runs_all(monkeypatch, tmp_path, settings):
         "_check_backup_health",
         "_check_backup_copy",
         "_check_inbounds",
+        "_check_services",
         "_retention",
         "_maybe_backup",
     }
+    worker._maintenance()
+    worker._maintenance()
+    assert calls.count("_check_services") == 1
+    worker._maintenance()
+    assert calls.count("_check_services") == 2
+
+
+@pytest.mark.django_db
+def test_worker_service_probe_alerts_after_two_failures(monkeypatch, tmp_path, settings):
+    from ostium.operations.models import Alert
+    from ostium.operations.service_probe import ProbeResult
+
+    settings.OSTIUM_DATA_DIR = str(tmp_path)
+    failures = [ProbeResult("github", "GitHub", "https://github.com/robots.txt", False, None, 200, "timeout")]
+    successes = [ProbeResult("github", "GitHub", "https://github.com/robots.txt", True, 200, 20, "HTTP 200")]
+    current = {"results": failures}
+    monkeypatch.setattr(
+        "ostium.operations.service_probe.probe_services",
+        lambda timeout: current["results"],
+    )
+    worker = Worker()
+    worker._check_services()
+    assert not Alert.objects.filter(fingerprint="service_unreachable:github").exists()
+    worker._check_services()
+    alert = Alert.objects.get(fingerprint="service_unreachable:github")
+    assert alert.code == "service_unreachable"
+    assert alert.resolved_at is None
+    current["results"] = successes
+    worker._check_services()
+    alert.refresh_from_db()
+    assert alert.resolved_at is not None
+    assert worker.service_failures == {}
 
 
 @pytest.mark.django_db
