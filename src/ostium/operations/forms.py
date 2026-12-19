@@ -128,6 +128,7 @@ class SettingsForm(forms.Form):
         "subscription_cache_mode",
         "server_dns_mode",
         "server_dns_doh_url",
+        "dns_optimistic_cache",
         "block_private_egress",
         "tcp_fast_open",
         "hysteria_ignore_client_bandwidth",
@@ -151,6 +152,7 @@ class SettingsForm(forms.Form):
         "subscription_cache_mode": "订阅缓存策略",
         "server_dns_mode": "服务器 DNS 模式",
         "server_dns_doh_url": "DoH 地址",
+        "dns_optimistic_cache": "DNS 乐观缓存",
         "block_private_egress": "阻止私网出口",
         "tcp_fast_open": "启用 TCP Fast Open",
         "hysteria_ignore_client_bandwidth": "Hysteria2 使用 BBR 拥塞控制",
@@ -174,6 +176,7 @@ class SettingsForm(forms.Form):
         "subscription_cache_mode": "no_store 最严格；revalidate 允许客户端私有缓存并用 ETag 重新验证。",
         "server_dns_mode": "auto 探测 DoH 失败时回退 UDP；doh 失败拒绝应用；udp 不探测。",
         "server_dns_doh_url": "数据面使用的 DNS-over-HTTPS 地址，必须是 HTTPS。",
+        "dns_optimistic_cache": "缓存过期后先返回旧解析并后台刷新，降低 DoH 抖动带来的首连延迟。",
         "block_private_egress": "阻止 RFC1918、CGNAT、回环、链路本地和云 metadata 目标。",
         "tcp_fast_open": "为 TCP 监听、直连出站和生成的客户端配置启用 TCP Fast Open（需内核支持）。",
         "hysteria_ignore_client_bandwidth": (

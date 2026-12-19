@@ -113,8 +113,9 @@
                 <div class="panel-body stack" style="gap:10px">
                     <div class="muted text-xs">{{ service_labels|join:" · " }}</div>
                     <div class="muted text-xs">
-                        默认显式走代理；{{ mirror_count }} 个国内镜像直连。追加
-                        <code class="mono">services=0</code> 可关闭。
+                        默认走独立 <code class="mono">Services</code> 组，并阻断 UDP/443 回退 HTTP/2；
+                        {{ mirror_count }} 个国内镜像直连。追加
+                        <code class="mono">services=0</code> 或 <code class="mono">quic=0</code> 可分别关闭。
                     </div>
                     <div class="muted text-xs">
                         服务端连通性：<code class="mono">ostium service check</code>

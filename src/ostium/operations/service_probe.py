@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -41,43 +42,57 @@ SERVICE_PROBES: tuple[ServiceProbe, ...] = (
 
 def _probe_one(probe: ServiceProbe, *, timeout: float) -> ProbeResult:
     started = time.monotonic()
-    try:
-        with httpx.Client(
-            timeout=timeout,
-            follow_redirects=True,
-            headers={"User-Agent": "ostium-service-probe/1.0"},
-        ) as client:
-            response = client.get(probe.url)
-        latency = round((time.monotonic() - started) * 1000)
-        return ProbeResult(
-            key=probe.key,
-            label=probe.label,
-            url=probe.url,
-            ok=response.status_code in probe.expected_statuses,
-            http_status=response.status_code,
-            latency_ms=latency,
-            detail=f"HTTP {response.status_code}",
-        )
-    except httpx.HTTPError as exc:
-        latency = round((time.monotonic() - started) * 1000)
-        return ProbeResult(
-            key=probe.key,
-            label=probe.label,
-            url=probe.url,
-            ok=False,
-            http_status=None,
-            latency_ms=latency,
-            detail=str(exc)[:200],
-        )
+    last_status: int | None = None
+    last_detail = ""
+    for attempt in range(2):
+        try:
+            with httpx.Client(
+                timeout=timeout,
+                follow_redirects=True,
+                headers={"User-Agent": "ostium-service-probe/1.0"},
+            ) as client:
+                response = client.get(probe.url)
+            last_status = response.status_code
+            if response.status_code in probe.expected_statuses:
+                return ProbeResult(
+                    key=probe.key,
+                    label=probe.label,
+                    url=probe.url,
+                    ok=True,
+                    http_status=response.status_code,
+                    latency_ms=round((time.monotonic() - started) * 1000),
+                    detail=f"HTTP {response.status_code}",
+                )
+            last_detail = f"HTTP {response.status_code}"
+        except httpx.HTTPError as exc:
+            last_status = None
+            last_detail = str(exc)[:200]
+        if attempt == 0:
+            time.sleep(0.2)
+    return ProbeResult(
+        key=probe.key,
+        label=probe.label,
+        url=probe.url,
+        ok=False,
+        http_status=last_status,
+        latency_ms=round((time.monotonic() - started) * 1000),
+        detail=last_detail,
+    )
 
 
 def probe_services(*, timeout: float = 5.0) -> list[ProbeResult]:
     """Probe all curated services concurrently in a stable order."""
 
     timeout = min(30.0, max(1.0, timeout))
-    with ThreadPoolExecutor(max_workers=len(SERVICE_PROBES)) as executor:
-        futures = [executor.submit(_probe_one, probe, timeout=timeout) for probe in SERVICE_PROBES]
-        return [future.result() for future in futures]
+    logger = logging.getLogger("httpx")
+    previous_level = logger.level
+    logger.setLevel(logging.WARNING)
+    try:
+        with ThreadPoolExecutor(max_workers=len(SERVICE_PROBES)) as executor:
+            futures = [executor.submit(_probe_one, probe, timeout=timeout) for probe in SERVICE_PROBES]
+            return [future.result() for future in futures]
+    finally:
+        logger.setLevel(previous_level)
 
 
 def probe_payload(results: list[ProbeResult]) -> dict:

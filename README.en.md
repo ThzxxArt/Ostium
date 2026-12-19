@@ -118,7 +118,7 @@ The console includes:
 - **Users** — search, status filters, quota rings, expiry, last seen, protocol badges; console, API and CLI bulk actions.
 - **User detail** — quota/expiry editing, credential rotation, four subscription cards, QR, 30-day chart, audit.
 - **Inbounds** — four protocol cards with enable, port, certificate, Reality keys and apply state.
-- **Subscriptions** — masked tokens, reveal/rotate with audit; built-in routing for GitHub / Google / Hugging Face / YouTube / NPM / PyPI / Docker Hub with direct Mainland mirrors.
+- **Subscriptions** — masked tokens, reveal/rotate with audit; built-in routing for GitHub / Google / Hugging Face / YouTube / NPM / PyPI / Docker Hub with a dedicated Services group, QUIC fallback and direct Mainland mirrors.
 - **Connections** — live Clash API sessions, close one or all.
 - **Certificates** — expiry rings, source, assigned inbounds, certbot guidance.
 - **Logs** — terminal-style viewer with level chips, filtering and download.
@@ -368,7 +368,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-Prebuilt image: `ghcr.io/thzxxart/ostium-server:0.2.30`. Run
+Prebuilt image: `ghcr.io/thzxxart/ostium-server:0.2.31`. Run
 `docker compose pull` on first use, or `docker compose up -d --build` after
 local changes.
 
@@ -735,6 +735,6 @@ Inter is licensed under the SIL Open Font License 1.1.
 
 **One Linux box. One administrator. One universal subscription.**
 
-<sub>Ostium Server 0.2.30 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.31 · Made for the quiet corner of the internet.</sub>
 
 </div>

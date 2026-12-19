@@ -45,6 +45,7 @@ openssl rand -base64 32       # OSTIUM_FIELD_KEY
 | `subscription_update_interval` | `24` | 客户端建议更新间隔（小时） |
 | `server_dns_mode` | `auto` | `auto` / `doh` / `udp` |
 | `server_dns_doh_url` | `https://1.1.1.1/dns-query` | DoH 端点 |
+| `dns_optimistic_cache` | `true` | 过期缓存先返回旧解析并后台刷新 |
 | `block_private_egress` | `true` | 阻止私网/回环/metadata 出口 |
 | `log_level` | `info` | sing-box 日志级别 |
 | `traffic_retention_days` | `90` | 日流量保留天数 |

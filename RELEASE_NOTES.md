@@ -1,55 +1,44 @@
-# Ostium Server 0.2.30 — Release Notes
+# Ostium Server 0.2.31 — Release Notes
 
-Ostium 0.2.30 adds dedicated routing rules for GitHub, Google, Hugging Face,
-YouTube, NPM, PyPI and Docker Hub, plus service connectivity probes.
+Ostium 0.2.31 focuses on stability and speed for GitHub, Google, Hugging Face,
+YouTube, NPM, PyPI and Docker Hub.
 
 ## Added
 
-- **Explicit service routing** in Clash and sing-box profiles:
-  - GitHub (including `githubusercontent.com`, `githubassets.com`, `ghcr.io`);
-  - Google (including `googleapis.com`, `gstatic.com`, `ggpht.com`);
-  - Hugging Face (`huggingface.co`, `huggingface.com`, `hf.co`);
-  - YouTube (`youtube.com`, `youtu.be`, `ytimg.com`, `googlevideo.com`);
-  - NPM (`npmjs.com`, `npmjs.org`, `yarnpkg.com`);
-  - PyPI (`pypi.org`, `pythonhosted.org`, `pypa.io`);
-  - Docker Hub (`docker.com`, `docker.io`, `dockerhub.com`).
-- **Direct Mainland mirrors** in the default `cn-direct` profile:
-  `registry.npmmirror.com`, `mirrors.aliyun.com`, `mirrors.cloud.tencent.com`,
-  `mirrors.huaweicloud.com`, `hf-mirror.com`, `docker.m.daocloud.io`.
-- **Subscription self-check** result `专项服务分流` verifying every service and
-  mirror rule in both Clash and sing-box output.
-- **`ostium service check`** concurrent HTTPS probe for the seven services with
-  human-readable and `--json` output, returning non-zero on failure.
-- **API `GET /api/v1/services`** returning the same service probe results.
-- Query flag `services=0` / `service_rules=0` to opt out of explicit service
-  rules.
+- **Dedicated `Services` group** in Clash and sing-box profiles:
+  - defaults to `Auto`;
+  - can be switched to `Stable` or any node independently from the global
+    `Ostium` group;
+  - service rules now route to `Services`.
+- **QUIC fallback enabled by default**:
+  - rejects UDP/443 so browsers and download clients fall back from HTTP/3 to
+    TCP HTTP/2;
+  - opt out with `quic=0` / `block_quic=0`.
+- **Server DNS optimistic cache** (`dns_optimistic_cache`, default true) with
+  `cache_capacity=4096`: expired entries are returned immediately while the
+  cache refreshes in the background.
+- **Service self-check** verifies the `Services` group and QUIC fallback rule
+  in both Clash and sing-box output.
+- **Service probes retry once** on transient network/status failures and no
+  longer emit noisy httpx INFO logs.
+
+## Fixed
+
+- `ostium service check` output is clean under production INFO logging.
+- A single transient probe failure no longer fails the check immediately.
 
 ## Verification
 
 ```text
-pytest coverage ≥ 90%
-UI Playwright
-ruff / format / mypy / djlint / shellcheck
-mihomo -t / sing-box check contract tests
-mkdocs --strict
-package verify
-pip-audit
+622 passed, 3 skipped
+coverage 90.21%
+UI 9 passed
+ruff / format / mypy / djlint / shellcheck passed
+mihomo -t / sing-box check contract tests passed
+mkdocs --strict passed
+package verify passed
+pip-audit passed
 CI / UI / clients+compose E2E
-```
-
-## Server verification
-
-The production instance was upgraded in place and all seven probes passed:
-
-```text
-healthz / readyz: 200, version 0.2.30, revision 49/49
-doctor: 24 PASS, 1 WARN, 0 FAIL
-service check: 7/7 reachable
-  GitHub 200 / Google 204 / Hugging Face 200 / YouTube 200
-  NPM 200 / PyPI 200 / Docker Hub 401
-subscription check: 专项服务分流 PASS (7 services / 44 domains / 6 mirrors)
-Clash default: 44 explicit service rules; ?services=0 disables them
-API GET /api/v1/services: ok=true, count=7
 ```
 
 ## Install
@@ -60,21 +49,21 @@ curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
 ```
 
 ```bash
-pip install ostium-ctl==0.2.30
-docker pull ghcr.io/thzxxart/ostium-server:0.2.30
+pip install ostium-ctl==0.2.31
+docker pull ghcr.io/thzxxart/ostium-server:0.2.31
 ```
 
 ## Upgrade
 
-0.2.0–0.2.29 can upgrade in place:
+0.2.0–0.2.30 can upgrade in place:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ThzxxArt/Ostium/main/install.sh \
-  | sudo bash -s -- upgrade --version 0.2.30
+  | sudo bash -s -- upgrade --version 0.2.31
 ```
 
 ## Published channels
 
-- PyPI: https://pypi.org/project/ostium-ctl/0.2.30/
-- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.30` and `:latest`
-- GitHub Release: `v0.2.30`
+- PyPI: https://pypi.org/project/ostium-ctl/0.2.31/
+- GHCR: `ghcr.io/thzxxart/ostium-server:0.2.31` and `:latest`
+- GitHub Release: `v0.2.31`

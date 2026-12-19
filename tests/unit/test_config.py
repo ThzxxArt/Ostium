@@ -97,6 +97,19 @@ def test_shadowsocks_uses_user_keys(proxy_user, inbounds):
 
 
 @pytest.mark.django_db
+def test_dns_optimistic_cache_setting(proxy_user, vless_inbound):
+    from constance import config
+
+    result = generate_config(probe_dns=False)
+    assert result.config["dns"]["optimistic"] is True
+    assert result.config["dns"]["cache_capacity"] == 4096
+    config.dns_optimistic_cache = False
+    result = generate_config(probe_dns=False)
+    assert "optimistic" not in result.config["dns"]
+    assert result.config["dns"]["cache_capacity"] == 4096
+
+
+@pytest.mark.django_db
 def test_network_tuning_settings(proxy_user, inbounds, certificate):
     from constance import config
 

@@ -3,6 +3,30 @@
 All notable changes to Ostium Server are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.31 — 2026-12-20
+
+### Added
+
+- Dedicated `Services` selector group in Clash and sing-box profiles for the
+  seven curated services; defaults to `Auto` and can be switched to `Stable`
+  or a specific node independently from the global `Ostium` group.
+- Default QUIC fallback: UDP/443 is rejected so HTTP/3 clients fall back to
+  TCP HTTP/2; opt out with `quic=0` / `block_quic=0`.
+- Server DNS optimistic cache (`dns_optimistic_cache`, default true) with
+  `cache_capacity=4096`; stale answers are served while refreshing in the
+  background.
+- Service self-check now verifies the `Services` group and QUIC fallback rule
+  in both Clash and sing-box profiles.
+- Service connectivity probes retry transient failures once and suppress noisy
+  httpx request logs.
+
+### Fixed
+
+- `ostium service check` no longer prints per-request httpx INFO lines under
+  production INFO logging.
+- A transient network error during service probing no longer fails the whole
+  check immediately.
+
 ## 0.2.30 — 2026-12-20
 
 ### Added

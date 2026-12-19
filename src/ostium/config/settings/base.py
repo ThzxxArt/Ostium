@@ -247,8 +247,8 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Ostium Server API",
-    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.30.",
-    "VERSION": "0.2.30",
+    "DESCRIPTION": "Control-plane API for Ostium Server 0.2.31.",
+    "VERSION": "0.2.31",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
@@ -307,6 +307,11 @@ CONSTANCE_CONFIG = {
         "DNS-over-HTTPS endpoint used by the data plane.",
         str,
     ),
+    "dns_optimistic_cache": (
+        True,
+        "Serve stale DNS answers immediately while refreshing in the background.",
+        bool,
+    ),
     "block_private_egress": (
         True,
         "Reject RFC1918, CGNAT, loopback, link-local and metadata destinations.",
@@ -349,6 +354,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
     "Network": (
         "server_dns_mode",
         "server_dns_doh_url",
+        "dns_optimistic_cache",
         "block_private_egress",
         "tcp_fast_open",
         "hysteria_ignore_client_bandwidth",

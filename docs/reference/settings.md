@@ -20,6 +20,7 @@
 | `subscription_cache_mode` | str | no_store | no_store / revalidate |
 | `server_dns_mode` | str | auto | auto/doh/udp |
 | `server_dns_doh_url` | str | 1.1.1.1 | DoH |
+| `dns_optimistic_cache` | bool | true | DNS 乐观缓存（过期先返回旧解析） |
 | `block_private_egress` | bool | true | 私网 ACL |
 | `tcp_fast_open` | bool | true | 服务端/直连/客户端 TCP Fast Open |
 | `hysteria_ignore_client_bandwidth` | bool | false | Hysteria2 强制 BBR |

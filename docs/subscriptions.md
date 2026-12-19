@@ -36,7 +36,8 @@ VLESS XTLS Vision 与 Hysteria2 不启用 mux；Hysteria2 是 UDP，不启用 TF
 ## 专项服务分流
 
 Clash / sing-box 默认包含以下服务的显式域名规则（`DOMAIN-SUFFIX` /
-`domain_suffix`），保证它们走 `Ostium` 代理组，且不依赖 GeoIP / Geosite 数据库：
+`domain_suffix`），保证它们走独立的 `Services` 代理组（默认 `Auto`，也可在
+客户端里单独选择 `Stable` 或某个节点），且不依赖 GeoIP / Geosite 数据库：
 
 | 服务 | 覆盖域名示例 |
 |---|---|
@@ -59,9 +60,20 @@ hf-mirror.com
 docker.m.daocloud.io
 ```
 
-`.cn` 镜像/站点仍由 `DOMAIN-SUFFIX,cn,DIRECT` 覆盖。需要恢复 0.2.29 的纯规则
-集时追加 `services=0`（别名 `service_rules=0`）；也可在服务端用
-`ostium service check` 或 `GET /api/v1/services` 检查服务端出口连通性。
+`.cn` 镜像/站点仍由 `DOMAIN-SUFFIX,cn,DIRECT` 覆盖。
+
+默认还会阻断 `UDP/443`（QUIC），让浏览器/下载器回退到更稳定的 TCP HTTP/2，
+可通过 `quic=0`（别名 `block_quic=0`）关闭；`services=0`（别名
+`service_rules=0`）恢复 0.2.29 的纯规则集。各开关可组合：
+
+```text
+?target=singbox&quic=0          # 保留服务分流，关闭 QUIC 阻断
+?target=singbox&services=0      # 保留 QUIC 阻断，关闭服务分流
+?target=singbox&services=0&quic=0
+```
+
+服务端可用 `ostium service check` 或 `GET /api/v1/services` 检查服务端出口
+连通性；探测失败会自动重试一次。
 
 ## 客户端
 

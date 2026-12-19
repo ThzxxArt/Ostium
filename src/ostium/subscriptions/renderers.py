@@ -29,6 +29,7 @@ class ProfileOptions:
     tcp_fast_open: bool = False
     multiplex: bool = False
     service_rules: bool = True
+    block_quic: bool = True
 
 
 DEFAULT_PROFILE = ProfileOptions()
@@ -114,11 +115,13 @@ def render_clash(endpoints: list[Endpoint], options: ProfileOptions | None = Non
         "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
         "IP-CIDR6,::1/128,DIRECT,no-resolve",
     ]
+    if options.block_quic:
+        rules.append("AND,((NETWORK,UDP),(DST-PORT,443)),REJECT")
     if options.service_rules:
         if options.routing == "cn-direct":
             rules.extend(f"DOMAIN-SUFFIX,{domain},DIRECT" for domain in DIRECT_MIRROR_DOMAINS)
         for group in SERVICE_GROUPS:
-            rules.extend(f"DOMAIN-SUFFIX,{domain},Ostium" for domain in group.domains)
+            rules.extend(f"DOMAIN-SUFFIX,{domain},Services" for domain in group.domains)
     if options.routing == "cn-direct":
         rules.append("DOMAIN-SUFFIX,cn,DIRECT")
     if options.include_geodata:
@@ -131,6 +134,11 @@ def render_clash(endpoints: list[Endpoint], options: ProfileOptions | None = Non
         "proxy-groups": [
             {
                 "name": "Ostium",
+                "type": "select",
+                "proxies": ["Auto", *(["Stable"] if stable_names else []), *names],
+            },
+            {
+                "name": "Services",
                 "type": "select",
                 "proxies": ["Auto", *(["Stable"] if stable_names else []), *names],
             },
@@ -207,17 +215,27 @@ def render_singbox(endpoints: list[Endpoint], options: ProfileOptions | None = N
             "default": "Auto",
         }
     )
+    outbounds.append(
+        {
+            "type": "selector",
+            "tag": "Services",
+            "outbounds": ["Auto", *(["Stable"] if stable_names else []), *names],
+            "default": "Auto",
+        }
+    )
     outbounds.append({"type": "direct", "tag": "direct"})
     route_rules: list[dict] = [
         {"action": "sniff"},
         {"protocol": "dns", "action": "hijack-dns"},
         {"ip_is_private": True, "outbound": "direct"},
     ]
+    if options.block_quic:
+        route_rules.append({"network": "udp", "port": [443], "action": "reject"})
     if options.service_rules:
         if options.routing == "cn-direct":
             route_rules.append({"domain_suffix": list(DIRECT_MIRROR_DOMAINS), "outbound": "direct"})
         for group in SERVICE_GROUPS:
-            route_rules.append({"domain_suffix": list(group.domains), "outbound": "Ostium"})
+            route_rules.append({"domain_suffix": list(group.domains), "outbound": "Services"})
     if options.routing == "cn-direct":
         route_rules.append({"domain_suffix": ["cn"], "outbound": "direct"})
     config = {

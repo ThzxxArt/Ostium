@@ -49,6 +49,23 @@ def test_probe_services_success_and_failure(monkeypatch):
     assert probe_payload(results)["ok"] is False
 
 
+def test_probe_retries_once(monkeypatch):
+    probe = probe_module.SERVICE_PROBES[0]
+    calls = {"n": 0}
+
+    class FlakyClient(_FakeClient):
+        def get(self, url):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise probe_module.httpx.ConnectError("blip")
+            return _FakeResponse(200)
+
+    monkeypatch.setattr(probe_module.httpx, "Client", FlakyClient)
+    result = probe_module._probe_one(probe, timeout=1)
+    assert result.ok is True
+    assert calls["n"] == 2
+
+
 def test_probe_status_mismatch(monkeypatch):
     class BadStatusClient(_FakeClient):
         status_code = 503

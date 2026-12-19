@@ -118,6 +118,7 @@ def test_settings_form_saves(settings):
             "public_base_url": "https://vpn.example.com/",
             "server_dns_mode": "udp",
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
+            "dns_optimistic_cache": "on",
             "tcp_fast_open": "on",
             "hysteria_ignore_client_bandwidth": "on",
             "sniff_timeout_ms": "150",
@@ -137,6 +138,7 @@ def test_settings_form_saves(settings):
     assert config.server_name == "Unit"
     assert config.public_base_url == "https://vpn.example.com"
     assert config.tcp_fast_open is True
+    assert config.dns_optimistic_cache is True
     assert config.hysteria_ignore_client_bandwidth is True
     assert config.sniff_timeout_ms == 150
 
@@ -150,6 +152,7 @@ def test_settings_template_receives_bound_fields_with_chinese_labels():
     assert "阻止私网出口" in form.fields["block_private_egress"].label
     assert form.fields["tcp_fast_open"].label == "启用 TCP Fast Open"
     assert form.fields["sniff_timeout_ms"].label == "协议嗅探超时（毫秒）"
+    assert form.fields["dns_optimistic_cache"].label == "DNS 乐观缓存"
 
 
 class _Noop:

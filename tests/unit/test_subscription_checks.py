@@ -77,6 +77,15 @@ def test_services_check_detects_missing_rules(monkeypatch):
     monkeypatch.setattr(checks, "render_clash", lambda endpoints: "rules: [MATCH,Ostium]\n")
     result = _check_services([])
     assert result.status == FAIL
+    assert "Services" in result.detail
+
+    monkeypatch.setattr(
+        checks,
+        "render_clash",
+        lambda endpoints: "proxy-groups: [{name: Services}]\nrules: [MATCH,Ostium]\n",
+    )
+    result = _check_services([])
+    assert result.status == FAIL
     assert "缺少服务规则" in result.detail
 
     monkeypatch.setattr(checks, "render_clash", lambda endpoints: "[")

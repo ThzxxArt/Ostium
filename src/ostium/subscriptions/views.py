@@ -55,8 +55,8 @@ def _flag(request: HttpRequest, *names: str) -> bool:
     return False
 
 
-def _service_rules_enabled(request: HttpRequest) -> bool:
-    for name in ("services", "service_rules"):
+def _enabled_option(request: HttpRequest, *names: str) -> bool:
+    for name in names:
         value = request.GET.get(name)
         if value is not None:
             return value.strip().lower() not in {"0", "false", "no", "off"}
@@ -67,7 +67,8 @@ def _profile_options(request: HttpRequest) -> ProfileOptions:
     return ProfileOptions(
         tcp_fast_open=_flag(request, "tfo", "tcp_fast_open"),
         multiplex=_flag(request, "mux", "multiplex"),
-        service_rules=_service_rules_enabled(request),
+        service_rules=_enabled_option(request, "services", "service_rules"),
+        block_quic=_enabled_option(request, "quic", "block_quic"),
     )
 
 

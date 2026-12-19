@@ -217,23 +217,30 @@ def test_service_routing_rules(proxy_user, all_inbounds):
         "pypi.org",
         "docker.io",
     ):
-        assert f"DOMAIN-SUFFIX,{domain},Ostium" in rules
+        assert f"DOMAIN-SUFFIX,{domain},Services" in rules
     for mirror in ("registry.npmmirror.com", "hf-mirror.com", "docker.m.daocloud.io"):
         assert f"DOMAIN-SUFFIX,{mirror},DIRECT" in rules
-    assert rules.index("DOMAIN-SUFFIX,github.com,Ostium") < rules.index("DOMAIN-SUFFIX,cn,DIRECT")
+    assert "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT" in rules
+    assert rules.index("DOMAIN-SUFFIX,github.com,Services") < rules.index("DOMAIN-SUFFIX,cn,DIRECT")
     assert rules[-1] == "MATCH,Ostium"
+    assert [group["name"] for group in clash["proxy-groups"][:2]] == ["Ostium", "Services"]
 
     singbox = json.loads(render_singbox(endpoints))
     routed: set[str] = set()
     direct: set[str] = set()
+    quic_blocked = False
     for rule in singbox["route"]["rules"]:
+        if rule.get("action") == "reject" and rule.get("network") == "udp" and 443 in rule.get("port", []):
+            quic_blocked = True
+            continue
         suffixes = rule.get("domain_suffix")
         if not isinstance(suffixes, list):
             continue
-        if rule.get("outbound") == "Ostium":
+        if rule.get("outbound") == "Services":
             routed.update(suffixes)
         elif rule.get("outbound") == "direct":
             direct.update(suffixes)
+    assert quic_blocked
     assert {
         "github.com",
         "google.com",
@@ -244,17 +251,25 @@ def test_service_routing_rules(proxy_user, all_inbounds):
         "docker.io",
     } <= routed
     assert {"registry.npmmirror.com", "hf-mirror.com", "docker.m.daocloud.io"} <= direct
+    assert any(outbound.get("tag") == "Services" for outbound in singbox["outbounds"])
 
     disabled = yaml.safe_load(render_clash(endpoints, ProfileOptions(service_rules=False)))
-    assert "DOMAIN-SUFFIX,github.com,Ostium" not in disabled["rules"]
+    assert "DOMAIN-SUFFIX,github.com,Services" not in disabled["rules"]
     assert "DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT" not in disabled["rules"]
     disabled_singbox = json.loads(render_singbox(endpoints, ProfileOptions(service_rules=False)))
     assert not any(
-        rule.get("outbound") == "Ostium" and rule.get("domain_suffix") for rule in disabled_singbox["route"]["rules"]
+        rule.get("outbound") == "Services" and rule.get("domain_suffix") for rule in disabled_singbox["route"]["rules"]
+    )
+
+    no_quic = yaml.safe_load(render_clash(endpoints, ProfileOptions(block_quic=False)))
+    assert "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT" not in no_quic["rules"]
+    no_quic_singbox = json.loads(render_singbox(endpoints, ProfileOptions(block_quic=False)))
+    assert not any(
+        rule.get("action") == "reject" and rule.get("network") == "udp" for rule in no_quic_singbox["route"]["rules"]
     )
 
     global_rules = yaml.safe_load(render_clash(endpoints, ProfileOptions(routing="global")))["rules"]
-    assert "DOMAIN-SUFFIX,github.com,Ostium" in global_rules
+    assert "DOMAIN-SUFFIX,github.com,Services" in global_rules
     assert "DOMAIN-SUFFIX,registry.npmmirror.com,DIRECT" not in global_rules
     assert "DOMAIN-SUFFIX,cn,DIRECT" not in global_rules
 

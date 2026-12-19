@@ -147,6 +147,7 @@ def test_settings_save(admin_client):
             "subscription_cache_mode": "no_store",
             "server_dns_mode": "auto",
             "server_dns_doh_url": "https://1.1.1.1/dns-query",
+            "dns_optimistic_cache": "on",
             "block_private_egress": "on",
             "tcp_fast_open": "on",
             "sniff_timeout_ms": "150",
@@ -163,4 +164,5 @@ def test_settings_save(admin_client):
 
     assert config.server_name == "My Ostium"
     assert config.tcp_fast_open is True
+    assert config.dns_optimistic_cache is True
     assert config.sniff_timeout_ms == 150

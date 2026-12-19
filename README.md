@@ -118,7 +118,7 @@
 - **用户**：搜索、状态筛选、配额环、到期、最后在线、协议徽标、控制台批量操作。
 - **用户详情**：配额/到期编辑、凭据轮换、订阅 4 格式卡片、二维码、30 天流量、审计。
 - **线路**：四张协议卡，启停、端口、证书、Reality 密钥、应用状态、今日/30 天流量。
-- **订阅**：所有用户 token 打码展示；显示/轮换写入审计；内置 GitHub / Google / Hugging Face / YouTube / NPM / PyPI / Docker Hub 专项分流与国内镜像直连。
+- **订阅**：所有用户 token 打码展示；显示/轮换写入审计；内置 GitHub / Google / Hugging Face / YouTube / NPM / PyPI / Docker Hub 专项分流、独立 Services 组、QUIC 回退与国内镜像直连。
 - **连接**：Clash API 实时会话，可关闭单条或全部。
 - **证书**：到期环、来源、分配线路、certbot 提示。
 - **日志**：终端质感、级别 chip、过滤、下载。
@@ -379,7 +379,7 @@ cp ostium.env.example ostium.env
 docker compose up -d
 ```
 
-预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.30`。首次使用可
+预构建镜像：`ghcr.io/thzxxart/ostium-server:0.2.31`。首次使用可
 `docker compose pull`；本地改动可用 `docker compose up -d --build`。
 
 服务：
@@ -754,6 +754,6 @@ Inter 字体遵循 SIL Open Font License 1.1。
 
 **一台 Linux。一个管理员。一份通用订阅。**
 
-<sub>Ostium Server 0.2.30 · Made for the quiet corner of the internet.</sub>
+<sub>Ostium Server 0.2.31 · Made for the quiet corner of the internet.</sub>
 
 </div>

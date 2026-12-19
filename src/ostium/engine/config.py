@@ -281,13 +281,17 @@ def generate_config(*, probe_dns: bool = True) -> ConfigResult:
     direct_outbound: dict[str, Any] = {"type": "direct", "tag": "direct"}
     if _tcp_fast_open_enabled():
         direct_outbound["tcp_fast_open"] = True
+    dns_config: dict[str, Any] = {
+        "servers": dns_plan.servers,
+        "final": dns_plan.final,
+        "strategy": "ipv4_only",
+        "cache_capacity": 4096,
+    }
+    if getattr(runtime_config, "dns_optimistic_cache", True):
+        dns_config["optimistic"] = True
     config: dict[str, Any] = {
         "log": {"level": runtime_config.log_level or "info", "timestamp": True},
-        "dns": {
-            "servers": dns_plan.servers,
-            "final": dns_plan.final,
-            "strategy": "ipv4_only",
-        },
+        "dns": dns_config,
         "inbounds": inbound_blocks,
         "outbounds": [
             direct_outbound,

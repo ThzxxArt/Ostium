@@ -109,7 +109,7 @@ def _check_singbox(endpoints: list[Endpoint]) -> CheckResult:
 
 
 def _check_services(endpoints: list[Endpoint]) -> CheckResult:
-    """Verify explicit service and direct-mirror rules in both profiles."""
+    """Verify explicit service, mirror, Services group and QUIC fallback rules."""
 
     try:
         clash = yaml.safe_load(render_clash(endpoints)) or {}
@@ -117,11 +117,18 @@ def _check_services(endpoints: list[Endpoint]) -> CheckResult:
     except (yaml.YAMLError, json.JSONDecodeError) as exc:
         return CheckResult("services", "专项服务分流", FAIL, f"配置解析失败：{exc}")
     clash_rules = {str(rule) for rule in clash.get("rules") or []}
+    clash_groups = {
+        str(group.get("name"))
+        for group in clash.get("proxy-groups") or []
+        if isinstance(group, dict) and group.get("name")
+    }
+    if "Services" not in clash_groups:
+        return CheckResult("services", "专项服务分流", FAIL, "Clash 缺少 Services 代理组")
     missing = [
         domain
         for group in SERVICE_GROUPS
         for domain in group.domains
-        if f"DOMAIN-SUFFIX,{domain},Ostium" not in clash_rules
+        if f"DOMAIN-SUFFIX,{domain},Services" not in clash_rules
     ]
     if missing:
         return CheckResult("services", "专项服务分流", FAIL, f"Clash 缺少服务规则：{', '.join(missing[:5])}")
@@ -130,14 +137,27 @@ def _check_services(endpoints: list[Endpoint]) -> CheckResult:
     ]
     if missing_mirrors:
         return CheckResult("services", "专项服务分流", FAIL, f"Clash 缺少直连镜像：{', '.join(missing_mirrors[:5])}")
+    if "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT" not in clash_rules:
+        return CheckResult("services", "专项服务分流", FAIL, "Clash 缺少 QUIC 回退规则")
 
+    singbox_outbounds = {
+        str(item.get("tag")) for item in singbox.get("outbounds") or [] if isinstance(item, dict) and item.get("tag")
+    }
+    if "Services" not in singbox_outbounds:
+        return CheckResult("services", "专项服务分流", FAIL, "sing-box 缺少 Services 出站组")
     routed: set[str] = set()
     direct: set[str] = set()
+    quic_blocked = False
     for rule in (singbox.get("route") or {}).get("rules") or []:
+        if rule.get("action") == "reject" and rule.get("network") == "udp":
+            ports = rule.get("port")
+            if ports == 443 or (isinstance(ports, list) and 443 in ports):
+                quic_blocked = True
+            continue
         suffixes = rule.get("domain_suffix")
         if not isinstance(suffixes, list):
             continue
-        if rule.get("outbound") == "Ostium":
+        if rule.get("outbound") == "Services":
             routed.update(str(item) for item in suffixes)
         elif rule.get("outbound") == "direct":
             direct.update(str(item) for item in suffixes)
@@ -152,12 +172,15 @@ def _check_services(endpoints: list[Endpoint]) -> CheckResult:
             FAIL,
             f"sing-box 缺少直连镜像：{', '.join(missing_direct[:5])}",
         )
+    if not quic_blocked:
+        return CheckResult("services", "专项服务分流", FAIL, "sing-box 缺少 QUIC 回退规则")
     domain_count = sum(len(group.domains) for group in SERVICE_GROUPS)
     return CheckResult(
         "services",
         "专项服务分流",
         PASS,
-        f"{len(SERVICE_GROUPS)} 个服务 / {domain_count} 个域名，{len(DIRECT_MIRROR_DOMAINS)} 个直连镜像",
+        f"{len(SERVICE_GROUPS)} 个服务 / {domain_count} 个域名，"
+        f"{len(DIRECT_MIRROR_DOMAINS)} 个直连镜像，Services 组 + QUIC 回退",
     )
 
 
